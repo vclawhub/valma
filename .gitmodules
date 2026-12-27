@@ -1,0 +1,6 @@
+[submodule "magpie"]
+	path = magpie
+	url = https://github.com/yetone/magpie.git
+[submodule "alma"]
+	path = alma
+	url = https://github.com/yetone/alma.git
