@@ -1,0 +1,25 @@
+# macOS app bundles / installers / disk images
+*.dmg
+*.pkg
+*.app/
+*.ipa
+
+# Build output
+/dist/
+/build/
+/target/
+/out/
+
+# Binaries and large artifacts (the template is docs+pins only)
+*.bin
+node_modules/
+
+# Local notes that are not part of the published template
+nodes.md
+
+# Editors / OS noise
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
