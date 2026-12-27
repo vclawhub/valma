@@ -385,20 +385,41 @@ note "Re-check any time: bash ${BASH_SOURCE[0]} doctor"
 }
 
 # doctor: re-run every gate read-only. No installs, no prompts, no UI.
+# GATES LIVE IN docs/gates.json (single source of truth; the installer's
+# installer/internal/steps and skills/valma-model-lane read the same file).
 run_doctor() {
+  local gates_file="$SCRIPT_DIR/docs/gates.json"
+  if [[ ! -r "$gates_file" ]]; then
+    printf '  doctor: missing %s\n' "$gates_file"; exit 2
+  fi
   MODEL="${MAGPIE_MODEL:-$(_existing MAGPIE_MODEL || true)}"
   [[ -n "$MODEL" ]] || MODEL="zhipu/glm-5.3-flash"
+  local -r ALMA_PIN="$(jq -r '.components[] | select(.name=="alma") | .version' "$SCRIPT_DIR/pin.json" 2>/dev/null || true)"
   fail=0
-  gate() { if "$2" 2>/dev/null; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; fail=1; fi; }
-  magpie_cli_ok()  { [[ -n "$MAGPIE_BIN" ]]; }
-  daemon_ok()      { "$MAGPIE_BIN" daemon status >/dev/null 2>&1; }
-  default_ok()     { [[ "$("$ALMA_BIN" config get chat.defaultModel 2>/dev/null || true)" == "magpie:$MODEL" ]]; }
-  gate "Alma local API on 23001"            alms_up
-  gate "magpie CLI installed"               magpie_cli_ok
-  gate "magpie daemon service installed"    daemon_ok
-  gate "gateway answers on 3425"            gateway_up
-  gate "model in catalog: $MODEL"           model_listed
-  gate "Alma default model = magpie:$MODEL" default_ok
+  # Materialize the gate list FIRST; a jq failure or an empty list is an
+  # instrument failure, never "all green" (a gate that cannot run is not a
+  # gate that passed).
+  gates_tmp="$(mktemp "${TMPDIR:-/tmp}/valma-gates.XXXXXX")"
+  if ! jq -r --arg m "$MODEL" --arg a "$ALMA_PIN" '
+    .gates[] |
+    [.title, .check, .fix_hint] |
+    map(gsub("[$]MODEL"; $m) | gsub("[$]ALMA_PIN"; $a)) |
+    @tsv' "$gates_file" > "$gates_tmp" || [[ ! -s "$gates_tmp" ]]; then
+    rm -f "$gates_tmp"
+    printf '  doctor: cannot read gates from %s\n' "$gates_file"; exit 2
+  fi
+  # Each gate: eval its CHECK with MAGPIE_BIN/ALMA_BIN/MODEL/ALMA_PIN in scope;
+  # on failure print title + fix hint.
+  while IFS=$'\t' read -r title check fix_hint; do
+    if eval "$check" 2>/dev/null; then
+      printf '  ✓ %s\n' "$title"
+    else
+      printf '  ✗ %s\n' "$title"
+      printf '      fix: %s\n' "$fix_hint"
+      fail=1
+    fi
+  done < "$gates_tmp"
+  rm -f "$gates_tmp"
   if (( fail )); then printf '\n  re-run: bash %s\n\n' "${BASH_SOURCE[0]}"; exit 1; fi
   printf '\n  all gates green — the seed chain is live.\n\n'
 }

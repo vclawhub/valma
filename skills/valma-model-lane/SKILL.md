@@ -19,18 +19,24 @@ everything below still works — the checks are read-only CLI calls).
 
 ## Diagnose (always first)
 
-Run, in order; each failure names the fix:
+The gate list lives in **`docs/gates.json`** (single source of truth — the
+wizard's `doctor` executes it, and the Valma installer consumes the same
+file). Read it for the current gate set; do not invent other gates.
+
+If a `wizard.sh doctor` is available at `$VALMA_HOME/wizard.sh`, run
+`bash "$VALMA_HOME/wizard.sh doctor"` — it runs exactly those gates in one
+line and its output is the truth. Each red gate prints its own fix hint.
+
+Without the repo, spot-check the same gates by hand (they may have moved on;
+gates.json wins):
 
 ```sh
 magpie daemon status                 # service installed + running? web page link is in its output
-curl -m 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:3425/v1/models   # gateway up?
+curl -m 3 -sf -o /dev/null http://127.0.0.1:3425/v1/models   # gateway up?
 magpie models                        # does the wanted model appear (provider/model id)?
 alma config get chat.defaultModel    # should be magpie:<model>
+alma --version                       # should match the pinned build in pin.json
 ```
-
-If a `wizard.sh doctor` is available at `$VALMA_HOME/wizard.sh`, run
-`bash "$VALMA_HOME/wizard.sh doctor"` — it is the same gates in one line and
-its output is the truth. Never invent other gates.
 
 ## Fix paths (smallest first)
 
