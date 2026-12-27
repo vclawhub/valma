@@ -38,11 +38,19 @@ Valma's scope** — Valma is purely the model lane under a chat window.
 
 ## Quickstart (the whole setup)
 
+**Elderly path (default):** double-click **`Valma Setup.command`** in Finder.
+It opens the run in Terminal at ~20 pt type, in transcript mode (nothing is
+wiped, the whole session stays scrollable), and appends the full run to
+`valma-setup-log.txt` next to the wizard — send that one file to a remote
+helper to show exactly what happened. The wizard captures no secrets, so the
+log cannot carry one.
+
 ```sh
 bash wizard.sh          # guided: installs Alma + magpie, runs magpied,
                         # pauses ONCE for your key in Magpie's UI, wires
                         # Alma, and sends one live check prompt
 bash wizard.sh doctor   # later: re-check every gate, read-only
+VALMA_BIG=1 bash wizard.sh   # same, transcript mode without the launcher
 ```
 
 What "your key" means: the provider API key is entered by **you**, in
@@ -111,6 +119,11 @@ any custom UI.
   exists). Alma and magpie are MIT, so redistribution with notices is fine.
 - **Desktop package**: whatever ships, it composes upstream installers; it
   never bundles a patched Alma.
+- **Valma Console (A2UI) — SHELVED** (design §7 addendum, operator
+  2026-12-28: "the wizard pacing IS the UX; make it elderly-accessible
+  instead"): the elderly-hardened wizard + Alma-chat support + Magpie web is
+  the accessible chain; revisit A2UI only if that measurably fails a real
+  user. Original design kept below.
 - **Valma Console (A2UI)**: a deterministic, versioned A2UI blueprint served
   at loopback `:3460` (`GET /state` hydration + closed-whitelist `/action`;
   key entry stays Magpie-UI-only via deep link; doctor-as-first-screen). 

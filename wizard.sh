@@ -208,6 +208,31 @@ finish() {
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${ENV_FILE:-$SCRIPT_DIR/.env}"   # non-secret state only (model id)
 
+# Full-run transcript for replay and remote-helper handoff (design doc §7:
+# "valma-setup-log.txt next to the wizard"). The wizard captures no secrets,
+# so the log cannot carry one. Appends across runs.
+exec > >(tee -a "$SCRIPT_DIR/valma-setup-log.txt") 2>&1
+printf '\n──────── valma setup run %s ────────\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+
+# Elderly/transcript mode (VALMA_BIG=1, set by "Valma Setup.command"): the
+# stage headers APPEND instead of clearing, so slow readers and screen
+# magnifiers keep the whole session scrollable — nothing ever disappears.
+# This overrides the library's _clear at call time without editing the
+# library above the STAGES marker.
+if [[ "${VALMA_BIG:-}" == "1" ]]; then
+  _clear() { return 0; }   # transcript mode: never wipe
+fi
+stage_big_wrap() {
+  local name="$1"
+  if [[ "${VALMA_BIG:-}" == "1" ]]; then
+    printf '\n\n──────────────────────────────────────────\n\n'
+    _STAGE_INDEX=$((_STAGE_INDEX + 1))
+    printf 'Step %s of %s · %s\n\n' "$_STAGE_INDEX" "$TOTAL_STAGES" "$name"
+  else
+    stage "$name"
+  fi
+}
+
 # magpie CLI: PATH first, then the installer's usual ~/.local/bin link.
 MAGPIE_BIN="$(command -v magpie 2>/dev/null || true)"
 [[ -z "$MAGPIE_BIN" && -x "$HOME/.local/bin/magpie" ]] && MAGPIE_BIN="$HOME/.local/bin/magpie"
@@ -250,6 +275,8 @@ run_wizard() {
 TOTAL_STAGES=6
 
 banner "Valma seed: Alma + magpied + your first hosted model"
+# In VALMA_BIG mode the library stage() is bypassed by stage_big_wrap below.
+[[ "${VALMA_BIG:-}" == "1" ]] && stage() { stage_big_wrap "$@"; }
 
 # ── Stage 1: Alma present and running ────────────────────────────────────
 stage "Alma"
