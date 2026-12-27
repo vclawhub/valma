@@ -1,5 +1,24 @@
 # vclaw-alma — your agents, on your machines, on one private network (PROPOSED)
 
+> **Mission — the one goal this template serves:**
+> **Make a dummy-friendly and yet powerful desktop agent env out of Alma for the dummies.**
+
+Concretely, "dummy-friendly yet powerful" means every design choice here is
+judged against this ladder (in order):
+
+1. **DUMMY-FRIENDLY** — a first-timer pastes prompts and approves links; no
+   manual server administration beyond Phase 0; nothing to memorize; the
+   first agent is chatting within the hour.
+2. **POWERFUL** — underneath, the user gets real infrastructure: agents with
+   their own cryptographic identities on a private tailnet, a pooled model
+   gateway with provider failover, and an always-on fleet that keeps working
+   when the laptop closes.
+3. **OUT OF ALMA** — Alma stays the single window the user ever looks at; herdr
+   hosts the agents; all power lives behind that one friendly surface.
+
+Every feature must pay rent on all three floors or it does not belong in this
+template.
+
 This guide is written for someone running this stack **for the first time**,
 with no server-administration background. It walks one concrete setup: one
 laptop and two small homelab servers ("alpha" and "beta"), all connected over
