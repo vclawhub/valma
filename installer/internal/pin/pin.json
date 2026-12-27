@@ -1,0 +1,23 @@
+{
+  "valma_version": "0.1.0",
+  "alma": {
+    "version": "0.4.3142",
+    "dmg_url": "https://github.com/yetone/alma-releases/releases/download/v0.4.3142/alma-0.4.3142-mac-arm64.dmg",
+    "dmg_url_fallback_prefix": "https://gh-proxy.com/",
+    "sha256": "0fd3cda89a57b908dfa5f359f19b817d1ee4c8f1eb6500d1b32a9fcd67b166c7",
+    "size": 204103350,
+    "app_name": "Alma",
+    "bundle_id": "com.yetone.alma"
+  },
+  "magpie": {
+    "version": "0.1.7862",
+    "installer_url": "https://usemagpie.ai/install.sh",
+    "model": "zhipu/glm-5.3-flash"
+  },
+  "gateway": {
+    "base": "http://127.0.0.1:3425",
+    "models": "http://127.0.0.1:3425/v1/models",
+    "web": "http://127.0.0.1:3430"
+  },
+  "alma_api": "http://127.0.0.1:23001"
+}
