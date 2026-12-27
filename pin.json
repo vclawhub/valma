@@ -2,7 +2,7 @@
   "schema": 2,
   "template": "valma",
   "template_of": "vclaw-alma (renamed; the vclaw-sdk/identity lane was removed from scope and lives elsewhere)",
-  "$comment": "Valma = Alma + magpied + the Valma wizard. A desktop-only recipe that gives an Alma user any hosted LLM through a local pooled gateway. NOT a Docker image and NOT an agent harness: Alma runs on the user's desktop and herdr/agents are out of Valma's scope. This pin records the version contract of the pieces the composition wires together. No API key or credential is recorded here: provider keys are human-entered in the Magpie UI only.",
+  "$comment": "Valma = Alma + magpied + the Valma wizard. A desktop-only recipe that gives an Alma user any hosted LLM through a local pooled gateway. NOT a Docker image and NOT an agent harness: Alma runs on the user's desktop and herdr/agents are out of Valma's scope. This pin records the version contract of the pieces the composition wires together. 2026-12-28: adds the wrapped desktop artifact — Valma.app is a presentation-only wrapper of upstream Alma (name + icon + ad-hoc re-sign; executable, bundle id, frameworks unchanged), built by build/macos/wrap-alma.sh on mai-mac. No API key or credential is recorded here: provider keys are human-entered in the Magpie UI only.",
   "template_kind": "meta",
   "image": {
     "tag": null,
@@ -14,8 +14,8 @@
       "role": "desktop chat app (the only window the user looks at); serves the local API the wizard/magpie wire through",
       "source": "https://alma.now/",
       "source_repo": "https://github.com/yetone/alma (submodule ../alma)",
-      "version": "0.4.3137",
-      "$version_comment": "Measured live on the workstation 2026-12-28 (alma --version; local API on localhost:23001 healthy)."
+      "version": "0.4.3142",
+      "$version_comment": "Wrapped base for the Valma.app build (2026-12-28): upstream release yetone/alma-releases v0.4.3142 asset alma-0.4.3142-mac-arm64.dmg, fetched directly on mai-mac (sha256 of the DMG recorded in seed-record.md §wrapper build). The workstation seed install was 0.4.3137; the wrapper targets the current release."
     },
     {
       "name": "magpie",

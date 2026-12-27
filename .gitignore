@@ -6,9 +6,9 @@
 
 # Build output
 /dist/
-/build/
 /target/
 /out/
+# build/ is TRACKED (wrap-alma.sh, genicon.go, verify-valma.sh, README)
 
 # Binaries and large artifacts (the template is docs+pins only)
 *.bin

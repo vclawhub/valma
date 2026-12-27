@@ -109,6 +109,17 @@ sees a key). This is the day-1/day-2 support surface recommended by
 `../design/2026-12-28-valma-a2ui-console-review.md` (§4.1) and it ships before
 any custom UI.
 
+## Wrapped desktop app — Valma.app
+
+`Valma.app` is a **presentation-only wrapper** of the upstream Alma app: our
+name + our generated icon, ad-hoc re-signed; the Alma executable, bundle id
+(`com.yetone.alma`), frameworks and resources are untouched. Built on mai-mac
+(the arm64 build host) by `build/macos/wrap-alma.sh`; probe numbers and
+round-trip estimates in `build/macos/README.md`; build record in
+`seed-record.md`. Caveats: ad-hoc signature (Gatekeeper "Open" on first
+launch of a downloaded DMG) and Squirrel auto-update may restore upstream
+Alma — rebuild the wrapper on upstream bumps.
+
 ## Optional later lanes (not part of Valma today)
 
 - **Pool across machines**: publish magpied to a small always-on box with

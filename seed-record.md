@@ -69,3 +69,28 @@ goproxy.cn answered 200 in ~0.14 s).
 
 Provider keys enter Magpie's UI only. They never enter env files, the wizard's
 captured values (it captures none), chat prompts, agent context, or this repo.
+
+## Wrapper build — Valma-0.4.3142-arm64.dmg (2026-12-28)
+
+First "minimal Valma on Alma's app image": presentation-only wrapper built on
+mai-mac by `build/macos/wrap-alma.sh` (+ `genicon.go`, stdlib-only icon
+generator; `verify-valma.sh` mount/verify helper). Upstream Alma 0.4.3142
+DMG fetched **directly on mai-mac** from yetone/alma-releases (204,103,350 B) —
+the workstation→mai-mac relay (~91–200 KB/s up) made uploading it pointless.
+
+| Step | Result |
+| --- | --- |
+| base | alma-0.4.3142-mac-arm64.dmg → Alma.app 616 MB copied to `Valma.app` |
+| icon | Go-generated Valma iconset (navy→blue plate, white V) → `Valma.icns` (+ `AppIcon.icns` overwritten), `iconutil` icns 97 KB |
+| plist | CFBundleName/DisplayName = `Valma`, CFBundleIconFile = `Valma.icns`; id `com.yetone.alma` + exe `Alma` unchanged |
+| sign | `codesign --force --deep --sign -` → verify deep+strict OK (ad-hoc; notarization N/A) |
+| dmg | UDZO 313,274,125 B; sha256 `12af6c615db892405cefb3f9dbbe9117cb67ea0478d1a3484da0b02fd72cd1fa`; mounts at /Volumes/Valma with `Valma.app` + `Applications` symlink |
+| verify | `verify-valma.sh` on mai-mac: SIGN-OK, all plist keys, both icns, VERIFY-OK |
+
+Build-script bugs found and fixed during the run (root-cause discipline):
+`mkdir -p "$OUT/.."` literally created `$OUT` as a directory (mkdir -p builds
+every component); the EXIT trap referenced unset mount vars under `set -u`.
+
+Known caveat: bundle id unchanged ⇒ Squirrel auto-update inside the wrapped
+app may repair/replace the bundle back to upstream Alma on update — rebuild
+the wrapper after upstream bumps (script pins ALMA_VERSION).
