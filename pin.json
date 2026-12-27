@@ -11,15 +11,23 @@
       "name": "alma",
       "role": "desktop GUI that renders herdr-run agents as chats",
       "source": "https://alma.now/",
-      "version": null,
-      "$version_comment": "UNVERIFIED: no stable version surfaced on alma.now or its docs at research time (2026-12-27). Pin before first real onboarding."
+      "version": "0.4.3137",
+      "$version_comment": "Measured live on the workstation 2026-12-28 (alma --version; local API on localhost:23001 healthy)."
     },
     {
       "name": "herdr",
       "role": "local agent host; owns process launch/env of the pi/omp agent Alma renders",
       "source": "https://herdr.dev/",
       "version": null,
-      "$version_comment": "UNVERIFIED: version not surfaced in Alma docs. Pin before first real onboarding."
+      "$version_comment": "UNVERIFIED: version not surfaced in Alma docs. Pin before first recorded onboarding."
+    },
+    {
+      "name": "magpie",
+      "role": "local LLM gateway (magpied): pools provider keys/subscriptions, serves OpenAI-compatible /v1 on 127.0.0.1:3425; wires Alma via its local API",
+      "source": "https://usemagpie.ai/",
+      "source_repo": "https://github.com/yetone/magpie (submodule ../magpie)",
+      "version": "0.1.7862",
+      "$version_comment": "Measured live 2026-12-28: installed via official install.sh (github.com fallback when usemagpie.ai R2 stalls); daemon com.yetone.magpie.serve (launchd, --web UI on 127.0.0.1:3430); provider key entered by human in Magpie UI only; wired with `magpie alma zhipu/glm-5.3-flash`."
     },
     {
       "name": "vclaw-installer",

@@ -294,7 +294,7 @@ else
 fi
 say "Gateway: $GATEWAY/v1 · service: $($MAGPIE_BIN daemon status 2>/dev/null | head -1)"
 ask MODEL "Model to wire into Alma (provider/model):"
-[[ -n "$MODEL" ]] || MODEL="glm/glm-5.3-flash"
+[[ -n "$MODEL" ]] || MODEL="zhipu/glm-5.3-flash"
 write_env MAGPIE_MODEL "$MODEL"
 
 # ── Stage 4: your provider key — the one human-only step ─────────────────
@@ -360,16 +360,18 @@ note "Re-check any time: bash ${BASH_SOURCE[0]} doctor"
 # doctor: re-run every gate read-only. No installs, no prompts, no UI.
 run_doctor() {
   MODEL="${MAGPIE_MODEL:-$(_existing MAGPIE_MODEL || true)}"
-  [[ -n "$MODEL" ]] || MODEL="glm/glm-5.3-flash"
+  [[ -n "$MODEL" ]] || MODEL="zhipu/glm-5.3-flash"
   fail=0
   gate() { if "$2" 2>/dev/null; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; fail=1; fi; }
+  magpie_cli_ok()  { [[ -n "$MAGPIE_BIN" ]]; }
+  daemon_ok()      { "$MAGPIE_BIN" daemon status >/dev/null 2>&1; }
+  default_ok()     { [[ "$("$ALMA_BIN" config get chat.defaultModel 2>/dev/null || true)" == "magpie:$MODEL" ]]; }
   gate "Alma local API on 23001"            alms_up
-  gate "magpie CLI installed"               "[[ -n '$MAGPIE_BIN' ]]"
-  gate "magpie daemon service installed"    "$MAGPIE_BIN daemon status"
+  gate "magpie CLI installed"               magpie_cli_ok
+  gate "magpie daemon service installed"    daemon_ok
   gate "gateway answers on 3425"            gateway_up
   gate "model in catalog: $MODEL"           model_listed
-  d=$("$ALMA_BIN" config get chat.defaultModel 2>/dev/null || true)
-  if [[ "$d" == "magpie:$MODEL" ]]; then printf '  ✓ Alma default model = %s\n' "$d"; else printf '  ✗ Alma default model = %s (want magpie:%s)\n' "${d:-<none>}" "$MODEL"; fail=1; fi
+  gate "Alma default model = magpie:$MODEL" default_ok
   if (( fail )); then printf '\n  re-run: bash %s\n\n' "${BASH_SOURCE[0]}"; exit 1; fi
   printf '\n  all gates green — the seed chain is live.\n\n'
 }
