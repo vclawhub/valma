@@ -29,6 +29,7 @@ type magpieInstall struct {
 
 type gatewayInstall struct {
 	Base string `json:"base"`
+	Web  string `json:"web"`
 }
 
 type install struct {
@@ -137,6 +138,15 @@ func GatewayBase() string {
 		panic(err)
 	}
 	return p.Install.Gateway.Base
+}
+
+// GatewayWeb returns the pinned magpie web UI base URL (install.gateway.web).
+func GatewayWeb() string {
+	p, err := parsePin()
+	if err != nil {
+		panic(err)
+	}
+	return p.Install.Gateway.Web
 }
 
 // AlmaAPI returns the pinned Alma local API endpoint (install.alma_api).
