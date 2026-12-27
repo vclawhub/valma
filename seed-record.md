@@ -94,3 +94,36 @@ every component); the EXIT trap referenced unset mount vars under `set -u`.
 Known caveat: bundle id unchanged ⇒ Squirrel auto-update inside the wrapped
 app may repair/replace the bundle back to upstream Alma on update — rebuild
 the wrapper after upstream bumps (script pins ALMA_VERSION).
+
+## 2026-12-28: S0–S5 landed in-repo
+
+Commits `5cfb561…7add61f` landed the thin-wrapper build plan
+(`docs/valma/build-sprints.md`) sprints S0–S5 in the Valma repo. What exists
+today, measured:
+
+| Sprint | Commit | Landed |
+| --- | --- | --- |
+| S0 repo consolidation | `5cfb561` | Single root `pin.json` (schema 3), `docs/gates.json` the only 7-gate list, wrapper lineage retired, shared embed via `scripts/sync-contracts.sh --check` |
+| S1 MyGo shell | `5cfb561` | `app/` Go package + sim backend; splash/landing/replayable 5-step wizard; pin/gates embed; `app/mygo.json`; min-size renders; theme parity; wizard failure card |
+| S2 shared install pins | `a67d64a` | Root `pin.json` install rows; installer parses both shapes; app internal/doctor 7-gate executor, `-doctor` flag, landing "Run setup check" strip |
+| S3 helper lane | `06c4e6c` | `app/internal/helper` magpie Lane (resolve/ensure-daemon/status, no network); `build/macos/build-valma-app.sh` real bundle assembly (SIGN-OK, `Contents/Helpers/magpie` 125,283,248 B); `-version` ldflags |
+| S4 real backend | `1380d23` | `app/internal/realbackend`: CheckMac / SetupHelper / OpenHelperWindow / WaitForModel (`ErrKeyTimeout`) / WireAlma default-model verify / Prove `ALMA_MAGPIE_OK`; `-live` flag (sim stays the default) |
+| S5 persist + menubar + uninstall | `7add61f` | `internal/persist` state.json mode `0600` `{completed,last_proven,version}`; `internal/menubar` tray with live doctor + Re-run wizard + Open Alma; `internal/uninstall` Plan/Execute Valma-owned-only (`-uninstall-dry`); menu degrades gracefully headless |
+
+Artifacts in `dist/`:
+
+- `Valma-0.1.0-alma0.4.3142-mac-arm64.app.zip` — the unsigned thin-wrapper app
+  bundle at pins Valma 0.1.0 / Alma 0.4.3142 / magpie 0.1.7862.
+- `dist/Valma-Setup-<v>-alma<av>-mac-arm64.zip` — the double-click installer
+  zip naming produced by the packaging lane.
+
+**Still NOT done (S6, operator-gated or parallel lane):**
+
+- Developer ID signing, notarization, and stapling — requires the operator's
+  Apple Developer credentials; cannot run from this repo alone.
+- Release CI — not set up yet.
+- First real-human wizard walk with a live key paste — everything above is
+  tested with the simulated backend, component tests, and one measured live
+  round-trip; a dummy-audience end-to-end walk is a manual operator step.
+- Alma upstream auto-update stays intact — pristine rule holds: Valma never
+  re-signs or forks Alma, so upstream updates keep working.

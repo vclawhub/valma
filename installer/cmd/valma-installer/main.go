@@ -130,6 +130,12 @@ func main() {
 		fmt.Fprintf(os.Stderr, "FATAL: cannot open %s: %v\n", u.logPath, err)
 		os.Exit(exitVerify)
 	}
+	// The log can carry secrets (paths, keys echoed by tools): force 0600 even
+	// when the file already existed with wider permissions (O_CREATE keeps them).
+	if err := lf.Chmod(0o600); err != nil {
+		fmt.Fprintf(os.Stderr, "FATAL: cannot chmod %s to 0600: %v\n", u.logPath, err)
+		os.Exit(exitVerify)
+	}
 	u.lf = lf
 	defer lf.Close()
 

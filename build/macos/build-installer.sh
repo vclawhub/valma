@@ -20,7 +20,6 @@ gofmt -w .
 go vet ./...
 
 echo "== build darwin/arm64"
-go build -trimpath -ldflags "-s -w" -o "$WORK_BIN" ./cmd/valma-installer 2>/dev/null || true
 WORK_BIN="$INSTALLER_DIR/valma-installer-arm64"
 go build -trimpath -ldflags "-s -w" -o "$WORK_BIN" ./cmd/valma-installer
 

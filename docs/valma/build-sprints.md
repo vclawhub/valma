@@ -1,7 +1,9 @@
 # Valma.app — build sprints S0–S6
 
 * Date: 2026-12-28
-* Status: PROPOSED build plan of record for the thin-wrapper redesign
+* Status: build plan of record for the thin-wrapper redesign. S0–S5 LANDED
+  2026-12-28 (see the per-sprint status column below); S6 partially landed —
+  release script landing with S6a; Developer ID/notarization/operator-gated.
 * Lives in: `agent-runtime/valma/alma/docs/valma/` (Alma tree, per the docs
   assignment). All `agent-runtime/valma/...` paths below are relative to the
   **Valma repo root** `agent-runtime/valma/` (the submodule parent), not to the
@@ -88,15 +90,15 @@ to verify.
 
 ## 1. Sprint summary and dependency table
 
-| Sprint | Title | Depends on | Can parallelize with | Effort (engineer-days)* | Exit gate (short) |
-|---|---|---|---|---|---|
-| **S0** | Repo consolidation | — | — | 0.5–1 | One pin, one gate list, wrapper retired, doc bugs fixed |
-| **S1** | Valma.app MyGo shell | S0 | (S2/S3 backend can start after S1 window exists; UI data fake) | 3–4 | Splash + landing + 5-step wizard render & replay tests green |
-| **S2** | Pristine Alma fetch/verify/install | S0, S1 | S3 | 2–2.5 | Gates `alma-pin`, `alma-api`; pristine bundle verified |
-| **S3** | Headless magpie bundle + daemon | S0, S1 | S2 | 1.5–2 | Gates `magpie-cli`, `magpie-daemon`, `gateway-up` |
-| **S4** | Key step + wiring | S0, S1, S2, S3 | — | 1.5–2 | Gates `model-catalog`, `default-model`; no direct Alma writes |
-| **S5** | Prove + doctor | S0–S4 | — | 1.5–2 | All 7 gates green; `ALMA_MAGPIE_OK`; log 0600; menu bar |
-| **S6** | Packaging, signing, notarization, update, uninstall | S0–S5 | — | 3–4 | Signed + notarized + stapled app; release CI; uninstall leaves Alma |
+| Sprint | Title | Depends on | Can parallelize with | Effort (engineer-days)* | Exit gate (short) | Status |
+|---|---|---|---|---|---|---|
+| **S0** | Repo consolidation | — | — | 0.5–1 | One pin, one gate list, wrapper retired, doc bugs fixed | **LANDED** 2026-12-28 (`5cfb561`) |
+| **S1** | Valma.app MyGo shell | S0 | (S2/S3 backend can start after S1 window exists; UI data fake) | 3–4 | Splash + landing + 5-step wizard render & replay tests green | **LANDED** 2026-12-28 (`5cfb561`) |
+| **S2** | Pristine Alma fetch/verify/install | S0, S1 | S3 | 2–2.5 | Gates `alma-pin`, `alma-api`; pristine bundle verified | **LANDED** 2026-12-28 (`a67d64a`) |
+| **S3** | Headless magpie bundle + daemon | S0, S1 | S2 | 1.5–2 | Gates `magpie-cli`, `magpie-daemon`, `gateway-up` | **LANDED** 2026-12-28 (`06c4e6c`) |
+| **S4** | Key step + wiring | S0, S1, S2, S3 | — | 1.5–2 | Gates `model-catalog`, `default-model`; no direct Alma writes | **LANDED** 2026-12-28 (`1380d23`) |
+| **S5** | Prove + doctor | S0–S4 | — | 1.5–2 | All 7 gates green; `ALMA_MAGPIE_OK`; log 0600; menu bar | **LANDED** 2026-12-28 (`7add61f`) |
+| **S6** | Packaging, signing, notarization, update, uninstall | S0–S5 | — | 3–4 | Signed + notarized + stapled app; release CI; uninstall leaves Alma | PARTIAL — uninstall + bundle assembly landed in S5/S3; release script landing with S6a; Developer ID/notarization/operator-gated |
 
 \* Effort is for one engineer familiar with Go and MyGo; S2 and S3 run in
 parallel after S1 (S1 only needs to provide the step 2/3 screen containers, or

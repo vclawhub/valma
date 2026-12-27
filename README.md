@@ -60,8 +60,12 @@ You never see the helper. You see Alma.
 | Piece | State |
 | --- | --- |
 | `wizard.sh` + `Valma Setup.command` | ✅ shipped — the guided terminal setup (big type, nothing wiped, full log) |
-| Go installer (`installer/`) | 🚧 v0.1.x in progress — the double-click installer that downloads a pinned Alma build and sets everything up |
-| Valma.app first-run shell (`app/`) | 🚧 in progress — the friendly window you'll see instead of a terminal |
+| Valma.app first-run shell (`app/`) | ✅ built — the friendly window you'll see instead of a terminal. Splash → landing → replayable 5-step wizard, run against a built-in simulator by default (`-live` switches to the real helper). The live wizard walk is **tested with simulated backend + component tests; first real-human walk pending.** |
+| Setup doctor | ✅ built — `Valma.app -doctor` runs all 7 setup checks headless (same checks as `bash wizard.sh doctor`), and the landing screen has a "Run setup check" strip; the menu-bar tray re-runs them live |
+| Menu bar | ✅ built — Valma lives in your menu bar: a status dot, live doctor, "Re-run the wizard", and "Open Alma". If the window can't show, it still works headless |
+| Persistence | ✅ built — remembers what's done and when setup was last proven (a small file only you can read, mode `0600`) |
+| Uninstall | ✅ built — removes only Valma's own pieces (`-uninstall-dry` prints the plan first); Alma and your keys stay |
+| Go installer (`installer/`) | 🚧 v0.1.x in progress — the double-click installer that downloads a pinned Alma build and sets everything up; it already reads the shared version pins |
 | First-run UX preview (`prototype/first-run`) | ✅ viewable — run `prototype/first-run/serve.sh`, open `localhost:4330` |
 
 **Version pins** (tested together, from live measurement): Alma `0.4.3142`,
@@ -83,10 +87,17 @@ the pin travels with the download.
   — Valma.app is a thin companion shell (own bundle id, bundled headless
   magpie, delegates Alma wiring to magpie); Alma is never forked or renamed.
   This retires the older `wrap-alma.sh` renamed-Alma approach.
+- **Handy flags on the app bundle:** `-doctor` (run all 7 setup checks
+  headless) · `-helper-status` (is the local helper installed and answering?) ·
+  `-live` (drive the wizard with the real helper instead of the simulator) ·
+  `-uninstall-dry` (print what uninstall would remove — Valma's pieces only) ·
+  `-version`.
 - **Repo map:** `wizard.sh` (guided setup + `doctor`) · `Valma Setup.command`
   (double-click launcher, big-type mode) · `installer/` (Go installer) ·
-  `app/` (Go/MyGo first-run shell) · `prototype/first-run` (UX spec) ·
-  `docs/` (gates, installer spec, design reviews) · `skills/` (the seed
+  `app/` (Go/MyGo first-run shell: splash, landing, wizard, doctor, menu bar,
+  persistence, uninstall) · `prototype/first-run` (UX spec) ·
+  `docs/` (gates, installer spec, design reviews) ·
+  `skills/` (the seed
   agent's model-lane skill) · `seed-record.md` (measured setup evidence) ·
   `alma/`, `magpie/` (upstream sources, vendored read-only for reference).
 - **Principles, in order:** dummy-friendly first · powerful underneath ·
