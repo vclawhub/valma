@@ -267,6 +267,27 @@ Group name: <group>   Port: <port>   Alpha ssh host: debian@alpha
   human browser step; no seed/token ever passes through env or process lists
   (same contract as the container entrypoints).
 
+## Build host (arm64 .dmg)
+
+Apple-Silicon artifacts (`.dmg` / `.app`, arm64) for this template's desktop
+side are built on **`mai-mac`** — a dedicated macOS build machine on the same
+tailnet:
+
+```text
+ssh chance@mai-mac.angler-salak.ts.net
+```
+
+- Measured host: Apple M6, 12 cores, 24 GB RAM, macOS 27.2.1, ~349 GiB free
+  (full probe: `nodes.md`).
+- Auth is pre-pinned from the workstation (`chance@chatek-ed25519`,
+  IdentitiesOnly, pinned real-sshd host keys) — plain `ssh` as above; the
+  `tailscale ssh` wrapper is not used for this host.
+- Built `.dmg` files are end-user artifacts: they are **never committed here**
+  (see `.gitignore`); they live on the build host or in your download folder.
+- Caveat at probe time (2026-12-27): only Command Line Tools installed — no
+  full Xcode; `go`/`bun` not yet installed. See `nodes.md` for the gap list
+  before attempting a build.
+
 ## Version contract
 
 See `pin.json`. Pinned today: SDK 3.2.0 (+ ext 3.2.0 artifact sha256s in
