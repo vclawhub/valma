@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valma — First-run setup</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="proto-badge">PROTOTYPE — everything simulated, nothing installs</div>
+
+<main id="app" class="column">
+  <nav id="stepper" aria-label="Setup steps">
+    <span data-step="0">Welcome</span>
+    <span data-step="1">Your Mac</span>
+    <span data-step="2">Connect</span>
+    <span data-step="3">Your key</span>
+    <span data-step="6">Ready</span>
+  </nav>
+
+  <section id="screen" aria-live="polite"></section>
+
+  <p id="backrow"><a href="#" id="backlink" hidden>← Back</a></p>
+</main>
+
+<div id="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
