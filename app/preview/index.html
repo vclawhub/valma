@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valma — Setup Preview</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="desk">
+  <div id="window" role="application" aria-label="Valma">
+    <div class="traffic" aria-hidden="true">
+      <span class="tl tl-r"></span>
+      <span class="tl tl-y"></span>
+      <span class="tl tl-g"></span>
+    </div>
+
+    <!-- S0 · SPLASH -->
+    <section id="splash" class="screen splash" aria-label="Splash">
+      <div class="splash-inner">
+        <div class="logo-plate">V</div>
+        <div class="wordmark">Valma</div>
+        <div class="splash-sub">Your AI, on any model.</div>
+      </div>
+      <div class="splash-bottom">
+        <div class="splash-track"><div class="splash-fill" id="splashFill"></div></div>
+        <div class="splash-caption">Getting things ready…</div>
+      </div>
+    </section>
+
+    <!-- S1 · LANDING -->
+    <section id="landing" class="screen landing" aria-label="Landing">
+      <header class="landing-bar">
+        <div class="brand">
+          <span class="mini-plate">V</span>
+          <span class="brand-name">Valma</span>
+        </div>
+        <div class="bar-right">
+          <span id="statusPill" class="status-pill">Ready to set up</span>
+          <button id="replayBtn" class="btn ghost small" type="button">Replay wizard</button>
+        </div>
+      </header>
+
+      <main class="landing-main">
+        <div class="hero">
+          <div class="eyebrow">Desktop setup · for Mac</div>
+          <h1 class="hero-h1">Your own chat app — private, on this Mac, talking to any AI model you choose.</h1>
+          <p class="hero-sub">Valma sets up two small things for you: your chat window (Alma) and a tiny helper that connects it to your AI provider. You paste one key once — that's all.</p>
+          <div class="cta-row">
+            <button id="landingPrimary" class="btn primary big" type="button">Start setup →</button>
+            <button id="landingSecondary" class="btn ghost large" type="button" aria-expanded="false">What gets installed? ▾</button>
+          </div>
+          <div id="inventory" class="inventory" hidden>
+            <div class="inventory-row">
+              <span class="inv-name">Alma</span>
+              <span class="inv-desc">chat window · from alma.now</span>
+            </div>
+            <div class="inventory-row">
+              <span class="inv-name">Magpie helper</span>
+              <span class="inv-desc">local model gateway · runs on 127.0.0.1:3425</span>
+            </div>
+            <div class="inventory-row">
+              <span class="inv-name">Valma</span>
+              <span class="inv-desc">this window · holds no keys</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cards">
+          <div class="card">
+            <span class="num-chip">1</span>
+            <div class="card-title">Your chat window</div>
+            <div class="card-body">Alma opens in one click. It's the app you'll talk to every day — no terminal involved.</div>
+          </div>
+          <div class="card">
+            <span class="num-chip">2</span>
+            <div class="card-title">A tiny helper</div>
+            <div class="card-body">Runs quietly and connects Alma to the AI you choose. It starts by itself when you turn on your Mac.</div>
+          </div>
+          <div class="card">
+            <span class="num-chip">3</span>
+            <div class="card-title">Your key, once</div>
+            <div class="card-body">Paste it into the helper's window a single time. Your key never enters a chat, a prompt, or a log.</div>
+          </div>
+        </div>
+      </main>
+
+      <footer class="landing-footer">
+        <span>You can replay this setup any time.</span>
+        <span>Everything stays on this Mac · no account needed</span>
+      </footer>
+    </section>
+
+    <!-- S2 · WIZARD -->
+    <section id="wizard" class="screen wizard" aria-label="Setup wizard">
+      <header class="wizard-bar">
+        <button id="homeBtn" class="btn ghost small" type="button">← Home</button>
+        <div id="stepper" class="stepper" aria-hidden="true"></div>
+        <div id="wizardCount" class="wizard-count">1 of 5</div>
+      </header>
+      <main class="wizard-main">
+        <div class="wizard-card">
+          <div id="stepBody" class="step-body"></div>
+          <div class="wizard-footer">
+            <button id="backBtn" class="btn ghost" type="button">Back</button>
+            <button id="nextBtn" class="btn primary" type="button">Get started</button>
+          </div>
+        </div>
+      </main>
+    </section>
+  </div>
+</div>
+<button id="themeToggle" class="theme-toggle" type="button">Preview: light</button>
+<script src="app.js"></script>
+</body>
+</html>

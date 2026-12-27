@@ -25,3 +25,6 @@ nodes.md
 .vscode/
 .env
 valma-setup-log.txt
+
+# Valma.app Go build output
+app/app
