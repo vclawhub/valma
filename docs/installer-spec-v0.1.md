@@ -8,16 +8,30 @@
 * Ground truth it must reproduce: `wizard.sh` + `Valma Setup.command` (see `../README.md`,
   `../seed-record.md`) — same gates, GUI surface, zero terminal literacy.
 
-## Scope: one artifact does everything
+## Scope: one artifact does everything — and Valma builds ONLY magpie
 
-1. **Fetch pinned Alma.** Embed `pin.json` (alma dmg URL + sha256 + version, magpie version).
-   Download the dmg from alma.now (vendored mirror as fallback), **verify sha256 before opening**.
-   Mount and copy to `/Applications` via osascript/`install` from a staging dir — never an
-   `/dev/stdin` install source (estate pitfall 2026-11-29: 0-byte installs).
-2. **Install magpie at its pin.** Fetch the pinned magpie release — primary/fallback order to
-   decide: `usemagpie.ai` R2 stalls on some networks (measured 2026-12-28, 4 KiB >10 min), the
-   installer's own github.com fallback completed. Run the daemon install (`magpie daemon install
-   --web`, launchd) so the gateway survives reboot; verify `127.0.0.1:3425/v1/models` answers.
+**OPERATOR CONSTRAINT (2026-12-28, supersedes any earlier reading of §1–2):** Valma never
+re-builds or re-packages upstream Alma. Alma ships as the **pristine upstream artifact** (dmg
+from `yetone/alma-releases`, sha256-pinned, mount + copy install) — upstream auto-update stays
+intact and Valma never owns an Alma rebuild/sign pipeline. The **only** thing Valma builds and
+packages into its installer is **magpie (headless)**: the Go installer compiles/wraps magpie;
+for Alma it is fetch → verify → install → configure. The optional `build/macos/wrap-alma.sh`
+"Valma.app" (rename + icon + ad-hoc resign) is presentation-only and already stays on the
+no-rebuild line — allowed as branding, never required; its recorded caveat (Squirrel may restore
+the upstream bundle on update) is the fork-pressure this constraint exists to avoid.
+
+1. **Fetch pinned Alma (download+verify row in pin.json).** Embed `pin.json` (alma dmg URL +
+   sha256 + version, magpie version). Download the dmg from `yetone/alma-releases` (vendored
+   mirror as fallback), **verify sha256 before opening**. Mount and copy to `/Applications` via
+   osascript/`install` from a staging dir — never an `/dev/stdin` install source (estate pitfall
+   2026-11-29: 0-byte installs).
+2. **Install magpie at its pin (built-by-valma row in pin.json).** Valma release CI builds the
+   headless magpie artifact the installer packages (`magpie serve`/daemon binary); the installer
+   verifies it against the pin, installs it, and runs `magpie daemon install --web` (launchd) so
+   the gateway survives reboot; verify `127.0.0.1:3425/v1/models` answers. If a release opts to
+   fetch upstream magpie instead of shipping a build, the primary/fallback order is decided and
+   recorded: `usemagpie.ai` R2 stalls on some networks (measured 2026-12-28, 4 KiB >10 min), the
+   installer's own github.com fallback completed.
 3. **Configure Alma.** Launch Alma, wait for its local API `:23001`, then wire the pinned model —
    `magpie alma <provider/model>` or direct `/api/providers` + `/api/settings` calls (installer
    author's call; document which). Verify `chat.defaultModel`.
