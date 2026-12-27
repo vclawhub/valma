@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"math"
+	"os/exec"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/vclawhub/valma/app/internal/doctor"
 	"github.com/vclawhub/valma/app/internal/flow"
+	"github.com/vclawhub/valma/app/internal/persist"
 	"github.com/vclawhub/valma/app/internal/realbackend"
 )
 
@@ -36,6 +39,12 @@ type Options struct {
 	// flow.State timers play the scripted delays and nothing real runs.
 	// The -live flag injects a realbackend.Real.
 	Backend flow.Backend
+	// PersistDir enables completion persistence (§S1): New seeds Completed
+	// from $dir/state.json, and reaching step 5 or a live Prove saves it
+	// back. Empty (tests) keeps the app hermetic.
+	PersistDir string
+	// Version lands in state.json's version field (build-time -ldflags).
+	Version string
 }
 
 // App holds all Valma window state.
@@ -66,6 +75,13 @@ type App struct {
 	// renders on other frames while the goroutine writes.
 	doctorReport  atomic.Pointer[doctor.Report]
 	doctorRunning atomic.Bool
+
+	// Completion persistence (§S1): where state.json lives, the version
+	// recorded in it, and a single-flight flag for the async save.
+	// persistDir "" disables persistence (hermetic tests).
+	persistDir    string
+	version       string
+	persistSaving atomic.Bool
 
 	frameScheduled atomic.Bool
 }
@@ -141,6 +157,7 @@ func (a *App) kickStep(n flow.Step) {
 			a.stepDone[n].Store(true)
 			if n == flow.StepReady {
 				a.backend.OpenAlma()
+				a.persistCompleted() // live Prove success is proof too (§S1)
 			}
 			if n == flow.StepYourMac {
 				if rb, ok := a.backend.(*realbackend.Real); ok {
@@ -210,8 +227,12 @@ func (a *App) continueStep(c *ui.Context) {
 		}
 		return
 	}
-	if a.CanAdvance(time.Now()) && a.Advance(time.Now()) == flow.ActionOpenAlma {
-		a.openAlma(c)
+	if a.CanAdvance(time.Now()) {
+		last := a.Advance(time.Now()) == flow.ActionOpenAlma
+		a.persistCompleted() // no-op until step 5 was reached
+		if last {
+			a.openAlma(c)
+		}
 	}
 }
 
@@ -259,10 +280,12 @@ func (a *App) helperReportText() string {
 // New builds the app state for the requested start screen.
 func New(opts Options) *App {
 	a := &App{
-		State:    flow.NewSplash(time.Now()),
-		dark:     opts.Dark,
-		keyInput: "valma-demo-key",
-		backend:  opts.Backend,
+		State:      flow.NewSplash(time.Now()),
+		dark:       opts.Dark,
+		keyInput:   "valma-demo-key",
+		backend:    opts.Backend,
+		persistDir: opts.PersistDir,
+		version:    opts.Version,
 	}
 	switch opts.StartScreen {
 	case screenLanding:
@@ -275,6 +298,19 @@ func New(opts Options) *App {
 	default:
 		if opts.SkipSplash {
 			a.Screen = flow.Landing
+		}
+	}
+	if a.persistDir != "" {
+		// §S1 persistence: seed a previously completed setup so the
+		// landing shows its completed state again. Never overwrites a
+		// completion this session already reached; a live backend's
+		// completed flag follows so its Prove-era state stays consistent.
+		st := persist.Load(a.persistDir, func(msg string) { log.Printf("persist: %s", msg) })
+		if st.Completed && !a.State.Completed {
+			a.State.Completed = true
+			if b, ok := a.backend.(interface{ MarkCompleted() }); ok {
+				b.MarkCompleted()
+			}
 		}
 	}
 	return a
@@ -307,6 +343,9 @@ func (a *App) scheduleFrame() {
 // entry; step 5's Prove runs on the footer button.
 func (a *App) enterStep(n int) {
 	a.State.EnterStep(flow.Step(n), time.Now())
+	if a.State.Completed {
+		a.persistCompleted()
+	}
 	if a.real() {
 		switch flow.Step(n) {
 		case flow.StepYourMac, flow.StepHelper:
@@ -319,6 +358,47 @@ func (a *App) enterStep(n int) {
 // keeping completed.
 func (a *App) startWizard() {
 	a.State.StartWizard(time.Now())
+}
+
+// replayWizardMenu is the menu bar's "Re-run wizard": the same replay the
+// landing uses, plus a frame so the switch shows without further input.
+func (a *App) replayWizardMenu() {
+	a.startWizard()
+	a.scheduleFrame()
+}
+
+// openAlmaFromMenu is the menu bar's "Open Alma": the live lane launches
+// Alma; otherwise a best-effort `open -a Alma` (the menu click has no
+// ui.Context to open the sim's file URL with).
+func (a *App) openAlmaFromMenu() {
+	if rb, ok := a.backend.(*realbackend.Real); ok {
+		go rb.OpenAlma()
+		return
+	}
+	go func() { _ = exec.Command("open", "-a", "Alma").Run() }()
+}
+
+// persistCompleted records setup completion in state.json off the UI
+// thread (§S1: 0600, no secrets). No-op until Completed is set and
+// persistence is configured; the CAS coalesces a burst of events (the
+// step flip and the live Prove land together) into one write — the
+// skipped event carried the same content but an older LastProven.
+func (a *App) persistCompleted() {
+	if a.persistDir == "" || !a.Completed ||
+		!a.persistSaving.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer a.persistSaving.Store(false)
+		st := persist.State{
+			Completed:  true,
+			LastProven: time.Now().UTC(),
+			Version:    a.version,
+		}
+		if err := persist.Save(a.persistDir, st); err != nil {
+			log.Printf("persist: save state: %v", err)
+		}
+	}()
 }
 
 func (a *App) openAlma(c *ui.Context) {

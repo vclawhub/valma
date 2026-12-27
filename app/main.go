@@ -12,7 +12,10 @@ import (
 
 	"github.com/vclawhub/valma/app/internal/doctor"
 	"github.com/vclawhub/valma/app/internal/helper"
+	"github.com/vclawhub/valma/app/internal/menubar"
+	"github.com/vclawhub/valma/app/internal/persist"
 	"github.com/vclawhub/valma/app/internal/realbackend"
+	"github.com/vclawhub/valma/app/internal/uninstall"
 )
 
 // version and almaPin are the Valma app version and the pinned upstream
@@ -29,6 +32,7 @@ func main() {
 	doctorFlag := flag.Bool("doctor", false, "run the setup gates headless, print the report and exit (1 if any gate fails)")
 	helperStatus := flag.Bool("helper-status", false, "print magpie helper status lines and exit (0 if installed and gateway up)")
 	live := flag.Bool("live", false, "drive the wizard with the real helper lane (default: the hermetic simulator)")
+	uninstallDry := flag.Bool("uninstall-dry", false, "print the uninstall plan (Valma-owned pieces only) and exit without executing")
 	flag.Parse()
 
 	if *versionFlag {
@@ -62,6 +66,15 @@ func main() {
 		os.Exit(1)
 	}
 
+	if *uninstallDry {
+		// S5b/S6 headless plan preview: what the uninstall lane would do,
+		// printed and exit 0 — never executed from the CLI. Valma-owned
+		// pieces only; Alma is never touched (skip-notes list what stays).
+		plan := uninstall.Plan(uninstall.Options{})
+		fmt.Print(uninstall.PlainText(plan))
+		os.Exit(0)
+	}
+
 	startScreen := *screen
 	if startScreen == "" {
 		startScreen = os.Getenv("VALMA_START_SCREEN")
@@ -73,6 +86,8 @@ func main() {
 	opts := Options{
 		StartScreen: startScreen,
 		SkipSplash:  !*splash && startScreen == "",
+		PersistDir:  persist.DefaultDir(),
+		Version:     version,
 	}
 	if *live {
 		// Real helper lane for the wizard steps; the default stays sim so
@@ -97,6 +112,16 @@ func main() {
 			Content:              ui.View(a.View),
 		})
 		a.SetWindow(win)
+		// Menu-bar status item (S5): live doctor gates + Re-run wizard and
+		// Open Alma. Only the real window app reaches WhenReady — the
+		// -version/-doctor/-helper-status paths exited above. The item
+		// lives until the process exits.
+		menubar.Start(func() doctor.Report {
+			return doctor.Run(context.Background(), doctor.Options{})
+		}, menubar.Actions{
+			ReplayWizard: a.replayWizardMenu,
+			OpenAlma:     a.openAlmaFromMenu,
+		})
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
