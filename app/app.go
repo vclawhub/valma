@@ -1,14 +1,17 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"math"
+	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/vclawhub/valma/app/internal/doctor"
 	"github.com/vclawhub/valma/app/internal/flow"
 )
 
@@ -43,7 +46,44 @@ type App struct {
 
 	stepErr string // when non-empty, the wizard card shows the failure card
 
+	// Landing setup-check (doctor) state. doctorReport lands once the
+	// goroutine behind "Run setup check" finishes; atomics because View
+	// renders on other frames while the goroutine writes.
+	doctorReport  atomic.Pointer[doctor.Report]
+	doctorRunning atomic.Bool
+
 	frameScheduled atomic.Bool
+}
+
+// runDoctor executes the setup gates off the UI thread and stores the
+// report for the landing strip. Bounded per gate (5s exec / 3s HTTP),
+// so the button never leaves the UI hanging on a dead helper.
+func (a *App) runDoctor() {
+	if !a.doctorRunning.CompareAndSwap(false, true) {
+		return
+	}
+	a.scheduleFrame()
+	go func() {
+		rep := doctor.Run(context.Background(), doctor.Options{})
+		a.doctorReport.Store(&rep)
+		a.doctorRunning.Store(false)
+		a.scheduleFrame()
+	}()
+}
+
+// helperReportText composes the "Copy report for my helper" payload: the
+// step failure line plus the doctor's plain-text section. Outcome data
+// only — no keys, no tokens.
+func (a *App) helperReportText() string {
+	var b strings.Builder
+	if a.stepErr != "" {
+		fmt.Fprintf(&b, "Setup failed at step %d (%s): %s\n",
+			int(a.Step)+1, stepInfos[a.Step].label, a.stepErr)
+	}
+	if rep := a.doctorReport.Load(); rep != nil {
+		b.WriteString(rep.PlainText())
+	}
+	return strings.TrimRight(b.String(), "\n")
 }
 
 // New builds the app state for the requested start screen.
@@ -282,6 +322,9 @@ func (a *App) viewSplash(c *ui.Context, p *Palette) {
 func (a *App) viewLanding(c *ui.Context, p *Palette) {
 	ui.Column(c).Fill().Background(p.Background).Children(func() {
 		a.landingTopBar(c, p)
+		if rep := a.doctorReport.Load(); rep != nil {
+			a.doctorStrip(c, p, rep)
+		}
 		ui.Scroll(c).Grow(1).FillWidth().Children(func() {
 			ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(40, 24).
 				Children(func() {
@@ -326,10 +369,73 @@ func (a *App) landingTopBar(c *ui.Context, p *Palette) ui.Element {
 				})
 			}
 			_ = pill
+			if !a.Completed {
+				label := "Run setup check"
+				running := a.doctorRunning.Load()
+				if running {
+					label = "Checking setup…"
+				}
+				if ghostButton(c, p, label, 30, 10, 12, running).Clicked() {
+					a.runDoctor()
+				}
+			}
 			if ghostButton(c, p, "Replay wizard", 30, 10, 12, false).Clicked() {
 				a.startWizard()
 			}
 		})
+	})
+}
+
+// doctorStrip renders the landing setup-check result under the status
+// pill: one compact line per gate, ✓ in Success, ✗ in Destructive with
+// the fix hint as a secondary line. It shares the failure-card surface
+// (Card background, Destructive border when anything failed).
+func (a *App) doctorStrip(c *ui.Context, p *Palette, rep *doctor.Report) {
+	anyFail := !rep.AllOK()
+	border := p.Border
+	if anyFail {
+		border = p.Destructive
+	}
+	heading := "Setup check"
+	if a.doctorRunning.Load() {
+		heading = "Running setup check…"
+	}
+	ui.Column(c).FillWidth().Shrink(0).Padding(12, 24).Children(func() {
+		ui.Column(c).FillWidth().Padding(14, 18).Gap(10).
+			Background(p.Card).Border(1, border).Radius(12).
+			Children(func() {
+				ui.Row(c).FillWidth().AlignItems(ui.Center).
+					Justify(ui.SpaceBetween).Children(func() {
+					ui.Text(c, heading).FontSize(13).FontWeight(700).
+						LineHeight(1.3).TextColor(p.Foreground)
+					if anyFail {
+						if ghostButton(c, p, "Copy report for my helper", 28, 10, 12, false).Clicked() {
+							c.WriteClipboard(a.helperReportText())
+						}
+					}
+				})
+				for _, g := range rep.Gates {
+					color, mark := p.Success, "✓"
+					if !g.OK {
+						color, mark = p.Destructive, "✗"
+					}
+					ui.Column(c).FillWidth().Gap(2).Children(func() {
+						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+							ui.Text(c, mark).FontSize(12).FontWeight(700).
+								LineHeight(1.2).TextColor(color)
+							ui.Text(c, g.Title).FontSize(12.5).LineHeight(18.0 / 12.5).
+								TextColor(p.Foreground)
+						})
+						if !g.OK && g.FixHint != "" {
+							ui.Row(c).Gap(8).AlignItems(ui.Start).Children(func() {
+								ui.Box(c).Width(12).Height(1).Shrink(0)
+								ui.Text(c, g.FixHint).FontSize(12).LineHeight(17.0 / 12.0).
+									TextColor(p.MutedForeground)
+							})
+						}
+					})
+				}
+			})
 	})
 }
 
@@ -441,7 +547,9 @@ func (a *App) viewFailure(c *ui.Context, p *Palette) {
 					if outlineButton(c, p, "Try again").Clicked() {
 						a.stepErr = ""
 					}
-					ghostButton(c, p, "Copy report for my helper", 40, 16, 13, false)
+					if ghostButton(c, p, "Copy report for my helper", 40, 16, 13, false).Clicked() {
+						c.WriteClipboard(a.helperReportText())
+					}
 				})
 		})
 }

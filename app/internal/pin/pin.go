@@ -18,9 +18,31 @@ type component struct {
 	Version string `json:"version"`
 }
 
+type almaInstall struct {
+	DmgURL string `json:"dmg_url"`
+	SHA256 string `json:"sha256"`
+}
+
+type magpieInstall struct {
+	InstallerURL string `json:"installer_url"`
+}
+
+type gatewayInstall struct {
+	Base string `json:"base"`
+}
+
+type install struct {
+	Alma    almaInstall    `json:"alma"`
+	Magpie  magpieInstall  `json:"magpie"`
+	Gateway gatewayInstall `json:"gateway"`
+	AlmaAPI string         `json:"alma_api"`
+	Model   string         `json:"model"`
+}
+
 type pinFile struct {
 	ValmaVersion string      `json:"valma_version"`
 	Model        string      `json:"model"`
+	Install      install     `json:"install"`
 	Components   []component `json:"components"`
 }
 
@@ -74,14 +96,64 @@ func MagpieVersion() string {
 
 // Model returns the default wired model id, defaulting to
 // "zhipu/glm-5.3-flash" while the source pin.json does not yet carry a
-// model field.
+// model field. It now prefers the install.model row of the merged schema.
 func Model() string {
 	p, err := parsePin()
 	if err != nil {
 		panic(err)
 	}
+	if p.Install.Model != "" {
+		return p.Install.Model
+	}
 	if p.Model == "" {
 		return "zhipu/glm-5.3-flash"
 	}
 	return p.Model
+}
+
+// DmgURL returns the pinned Alma DMG download URL (install.alma.dmg_url).
+func DmgURL() string {
+	p, err := parsePin()
+	if err != nil {
+		panic(err)
+	}
+	return p.Install.Alma.DmgURL
+}
+
+// DmgSHA256 returns the pinned Alma DMG sha256 (install.alma.sha256).
+func DmgSHA256() string {
+	p, err := parsePin()
+	if err != nil {
+		panic(err)
+	}
+	return p.Install.Alma.SHA256
+}
+
+// GatewayBase returns the pinned magpied gateway base URL
+// (install.gateway.base).
+func GatewayBase() string {
+	p, err := parsePin()
+	if err != nil {
+		panic(err)
+	}
+	return p.Install.Gateway.Base
+}
+
+// AlmaAPI returns the pinned Alma local API endpoint (install.alma_api).
+func AlmaAPI() string {
+	p, err := parsePin()
+	if err != nil {
+		panic(err)
+	}
+	return p.Install.AlmaAPI
+}
+
+// InstallerURL returns the pinned magpie install.sh URL
+// (install.magpie.installer_url).
+func InstallerURL() string {
+	p, err := parsePin()
+	if err != nil {
+		panic(err)
+	}
+	return p.Install.Magpie.InstallerURL
 }

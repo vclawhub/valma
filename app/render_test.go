@@ -35,6 +35,11 @@ func TestRenderStates(t *testing.T) {
 			a.Completed = true
 			return a
 		}},
+		{"landing-doctor", func() *App {
+			a := New(Options{SkipSplash: true})
+			a.doctorReport.Store(doctorReportFixture())
+			return a
+		}},
 		{"wizard-1", func() *App {
 			a := New(Options{StartScreen: screenWizard})
 			return a

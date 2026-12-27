@@ -56,6 +56,17 @@ var stringConformance = []struct {
 		"Set up again",     // ghost button
 		"● Setup complete", // status pill
 	}},
+	{"landing-doctor", func() *App {
+		a := New(Options{SkipSplash: true})
+		a.doctorReport.Store(doctorReportFixture())
+		return a
+	}, []string{
+		"Run setup check",           // header ghost button (only while incomplete)
+		"Checking setup…",           // button label while the gates run
+		"Setup check",               // strip heading
+		"Running setup check…",      // strip heading while the gates run
+		"Copy report for my helper", // strip + failure-card support channel
+	}},
 	{"wizard-1", func() *App {
 		return New(Options{StartScreen: screenWizard})
 	}, []string{

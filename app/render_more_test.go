@@ -5,9 +5,22 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/vclawhub/valma/app/internal/doctor"
 )
 
-// TestRenderStatesMinSize renders the same eight states as TestRenderStates
+// doctorReportFixture seeds a landing setup-check report with one failed
+// gate, exercising the strip's ✗/fix-hint lines.
+func doctorReportFixture() *doctor.Report {
+	return &doctor.Report{Gates: []doctor.GateResult{
+		{ID: "alma-api", Title: "Alma local API on 23001", OK: true},
+		{ID: "magpie-cli", Title: "magpie CLI installed",
+			FixHint: "install magpie: curl -fsSL https://usemagpie.ai/install.sh | sh"},
+		{ID: "gateway-up", Title: "gateway answers on 3425", OK: true},
+	}}
+}
+
+// TestRenderStatesMinSize renders the same nine states as TestRenderStates
 // at Valma's minimum window size, 960x640 @1x, and asserts each layout
 // still renders non-nil without panicking.
 func TestRenderStatesMinSize(t *testing.T) {
@@ -31,6 +44,11 @@ func TestRenderStatesMinSize(t *testing.T) {
 		{"landing-done", func() *App {
 			a := New(Options{SkipSplash: true})
 			a.Completed = true
+			return a
+		}},
+		{"landing-doctor", func() *App {
+			a := New(Options{SkipSplash: true})
+			a.doctorReport.Store(doctorReportFixture())
 			return a
 		}},
 		{"wizard-1", func() *App {

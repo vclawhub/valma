@@ -1,8 +1,9 @@
 {
   "schema": 2,
+  "valma_version": "0.1.0",
   "template": "valma",
   "template_of": "vclaw-alma (renamed; the vclaw-sdk/identity lane was removed from scope and lives elsewhere)",
-  "$comment": "Valma = Alma + magpied + the Valma wizard. A desktop-only recipe that gives an Alma user any hosted LLM through a local pooled gateway. NOT a Docker image and NOT an agent harness: Alma runs on the user's desktop and herdr/agents are out of Valma's scope. This pin records the version contract of the pieces the composition wires together. 2026-12-28: adds the wrapped desktop artifact — Valma.app is a presentation-only wrapper of upstream Alma (name + icon + ad-hoc re-sign; executable, bundle id, frameworks unchanged), built by build/macos/wrap-alma.sh on mai-mac. No API key or credential is recorded here: provider keys are human-entered in the Magpie UI only.",
+  "$comment": "Valma = Alma + magpied + the Valma wizard. A desktop-only recipe that gives an Alma user any hosted LLM through a local pooled gateway. NOT a Docker image and NOT an agent harness: Alma runs on the user's desktop and herdr/agents are out of Valma's scope. This pin records the version contract of the pieces the composition wires together. 2026-12-28: adds the wrapped desktop artifact — Valma.app is a presentation-only wrapper of upstream Alma (name + icon + ad-hoc re-sign; executable, bundle id, frameworks unchanged), built by build/macos/wrap-alma.sh on mai-mac. No API key or credential is recorded here: provider keys are human-entered in the Magpie UI only. The pin schema now also carries the install rows (Alma dmg url/sha256/size, magpie installer urls, gateway endpoints, alma_api, model) as the single source consumed by both the installer and the app.",
   "template_kind": "meta",
   "image": {
     "tag": null,
@@ -30,5 +31,26 @@
     "keys": "provider keys are entered by the human in Magpie's UI only; they never pass through the wizard, env files, chats, or agents; the wizard captures no secrets",
     "gateway_binding": "magpied binds loopback (127.0.0.1:3425); publishing it to other machines (tailscale serve) is an optional later lane, never a public port"
   },
-  "status": "SEED-VALIDATED 2026-12-28: live end-to-end chain recorded in seed-record.md (Alma -> magpied -> Zhipu GLM round trip answered ALMA_MAGPIE_OK); not yet packaged for distribution"
+  "status": "SEED-VALIDATED 2026-12-28: live end-to-end chain recorded in seed-record.md (Alma -> magpied -> Zhipu GLM round trip answered ALMA_MAGPIE_OK); not yet packaged for distribution",
+  "install": {
+    "alma": {
+      "dmg_url": "https://github.com/yetone/alma-releases/releases/download/v0.4.3142/alma-0.4.3142-mac-arm64.dmg",
+      "dmg_url_fallback_prefix": "https://gh-proxy.com/",
+      "sha256": "0fd3cda89a57b908dfa5f359f19b817d1ee4c8f1eb6500d1b32a9fcd67b166c7",
+      "size": 204103350,
+      "app_name": "Alma",
+      "bundle_id": "com.yetone.alma"
+    },
+    "magpie": {
+      "installer_url": "https://usemagpie.ai/install.sh",
+      "installer_url_fallback": "https://raw.githubusercontent.com/yetone/magpie/main/install.sh"
+    },
+    "gateway": {
+      "base": "http://127.0.0.1:3425",
+      "models": "http://127.0.0.1:3425/v1/models",
+      "web": "http://127.0.0.1:3430"
+    },
+    "alma_api": "http://127.0.0.1:23001",
+    "model": "zhipu/glm-5.3-flash"
+  }
 }
