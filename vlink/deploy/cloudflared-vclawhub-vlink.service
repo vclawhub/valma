@@ -1,0 +1,13 @@
+[Unit]
+Description=Cloudflare Tunnel connector for vlink-origin.vclawhub.com (estate tunnel 08dc9703, vlink replica)
+After=network-online.target vlink-ascii.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/cloudflared --no-autoupdate --config /etc/cloudflared/vclawhub-vlink.yml tunnel run
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

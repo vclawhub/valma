@@ -1,0 +1,14 @@
+# Connector for the vclawhub.com estate tunnel 08dc9703 (vchat3 primary;
+# this replica serves the vlink ts-ascii service at localhost). Locally-
+# managed ingress — token-mode would defer to dashboard rules instead.
+# Staged 2026-11-19; DISABLED until the credentials file lands (operator).
+tunnel: 08dc9703-44bc-4ab0-9217-1ae142c7c632
+credentials-file: /etc/cloudflared/credentials-vclawhub.json
+
+ingress:
+  - hostname: vlink-origin.vclawhub.com
+    # vlink ts-ascii (vlink-ascii.service :8099, this container)
+    service: http://127.0.0.1:8099
+    originRequest:
+      connectTimeout: 30s
+  - service: http_status:404

@@ -1,0 +1,53 @@
+# Cloudflare routing for the VLink ASCII service — LIVE topology (2026-11-19).
+#
+# Tunnel: 08dc9703-44bc-4ab0-9217-1ae142c7c632 (estate tunnel, vclawhub.com)
+# ⚠ This tunnel is REMOTELY-MANAGED: the Zero Trust dashboard's Public
+#   Hostnames are the AUTHORITY; cloudflared logs "Updated to new
+#   configuration" and applies the dashboard config, overriding any local
+#   file. Edit target: Zero Trust -> Networks -> Tunnels -> Public Hostnames.
+#   The stanza below is the RECORD of what the dashboard must contain (and
+#   what a locally-managed cutover would need).
+#
+# Public door:  https://vclawhub.com/vlink   (APEX PATH — operator ruling;
+#               NOT a subdomain)
+# Chain:        CF Worker route vclawhub.com/vlink*  (reverse proxy)
+#                 -> https://vlink-origin.vclawhub.com   (this tunnel)
+#                 -> http://localhost:8099                (vchat3, same VPS)
+#
+# Service host: debian@vchat3 (systemd vlink-ascii.service, /srv/vlink-ts-ascii,
+#               HOST=127.0.0.1, VLINK_ASCII_BASE_PATH=/vlink — the app
+#               self-strips the /vlink prefix, so the Worker can pass paths
+#               through untouched).
+
+ingress:
+  - hostname: vlink-origin.vclawhub.com
+    service: http://localhost:8099
+    originRequest:
+      connectTimeout: 30s
+  - service: http_status:404
+
+# The dashboard Public Hostname to add (if not present):
+#   subdomain: vlink-origin   domain: vclawhub.com   type: HTTP
+#   URL: localhost:8099
+# (DNS CNAME vlink-origin -> 08dc9703-...cfargotunnel.com, Proxied, is created
+#  by the dashboard when the hostname is added.)
+#
+# The Worker (route vclawhub.com/vlink*, zone vclawhub.com):
+#   export default {
+#     async fetch(req) {
+#       const url = new URL(req.url);
+#       url.hostname = "vlink-origin.vclawhub.com";
+#       return fetch(new Request(url, req));
+#     },
+#   };
+#
+# Verification ladder:
+#   curl -sS localhost:8099/healthz                     (on vchat3)
+#   curl -sS https://vlink-origin.vclawhub.com/healthz  (tunnel leg)
+#   curl -sS https://vclawhub.com/vlink/healthz         (public door)
+# Shadow gate (the Worker must capture ONLY /vlink*):
+#   curl -o /dev/null -w '%{http_code}' https://vclawhub.com/       # 200 Pages
+#   curl -o /dev/null -w '%{http_code}' https://vclawhub.com/apps/  # 200 Pages
+#
+# History: the pre-relocation shape (tunnel 3c6e9335 -> vizmaster.app/vlink,
+# vclaw-omp/vclawhk2 origins) is RETIRED — see README §9 "Retired doors".
