@@ -87,7 +87,7 @@ var stringConformance = []struct {
 	}, []string{
 		"Your Mac",          // stepper label; H2 ships as "Checking your Mac"
 		"Checking your Mac", // H2 (spec: "Your Mac")
-		"Alma found — version 0.4.3142 ✓",
+		"Alma found — version",
 		"Continue",
 	}},
 	{"wizard-3", func() *App {
@@ -184,7 +184,7 @@ func TestFailureCardRendersOnStepError(t *testing.T) {
 	a := New(Options{StartScreen: screenWizard})
 	a.enterStep(1)
 	a.Step2Start = time.Now().Add(-1 * time.Second)
-	a.stepErr = "helper install failed: exit status 1"
+	a.setStepErr("helper install failed: exit status 1")
 
 	if img := ui.Render(a.View, 1120, 760, 1); img == nil {
 		t.Fatalf("ui.Render returned nil for wizard-2 with stepErr")
@@ -202,10 +202,10 @@ func TestFailureCardRendersOnStepError(t *testing.T) {
 	// "Try again" clears the error: the failure card renders inside
 	// wizardCard only while stepErr is non-empty, and viewFailure's
 	// outline button resets it.
-	if a.stepErr == "" {
-		t.Fatal("stepErr unexpectedly empty before Try again")
+	if a.errorText() == "" {
+		t.Fatal("step error unexpectedly empty before Try again")
 	}
-	a.stepErr = ""
+	a.setStepErr("")
 	if img := ui.Render(a.View, 1120, 760, 1); img == nil {
 		t.Fatalf("ui.Render returned nil for wizard-2 after clearing stepErr")
 	}

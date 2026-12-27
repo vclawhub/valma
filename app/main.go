@@ -12,6 +12,7 @@ import (
 
 	"github.com/vclawhub/valma/app/internal/doctor"
 	"github.com/vclawhub/valma/app/internal/helper"
+	"github.com/vclawhub/valma/app/internal/realbackend"
 )
 
 // version and almaPin are the Valma app version and the pinned upstream
@@ -27,6 +28,7 @@ func main() {
 	screen := flag.String("screen", "", "start screen: splash|landing|wizard")
 	doctorFlag := flag.Bool("doctor", false, "run the setup gates headless, print the report and exit (1 if any gate fails)")
 	helperStatus := flag.Bool("helper-status", false, "print magpie helper status lines and exit (0 if installed and gateway up)")
+	live := flag.Bool("live", false, "drive the wizard with the real helper lane (default: the hermetic simulator)")
 	flag.Parse()
 
 	if *versionFlag {
@@ -71,6 +73,11 @@ func main() {
 	opts := Options{
 		StartScreen: startScreen,
 		SkipSplash:  !*splash && startScreen == "",
+	}
+	if *live {
+		// Real helper lane for the wizard steps; the default stays sim so
+		// `go run .` and the tests stay hermetic.
+		opts.Backend = &realbackend.Real{Lane: &helper.Lane{}}
 	}
 	if startScreen != "" && startScreen != screenSplash {
 		opts.SkipSplash = true

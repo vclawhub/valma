@@ -13,6 +13,7 @@ import (
 
 	"github.com/vclawhub/valma/app/internal/doctor"
 	"github.com/vclawhub/valma/app/internal/flow"
+	"github.com/vclawhub/valma/app/internal/realbackend"
 )
 
 const (
@@ -31,6 +32,10 @@ type Options struct {
 	StartScreen string
 	SkipSplash  bool
 	Dark        bool
+	// Backend drives the wizard steps. nil keeps the sim semantics: the
+	// flow.State timers play the scripted delays and nothing real runs.
+	// The -live flag injects a realbackend.Real.
+	Backend flow.Backend
 }
 
 // App holds all Valma window state.
@@ -44,7 +49,17 @@ type App struct {
 
 	keyInput string // mock masked key in the helper window preview
 
-	stepErr string // when non-empty, the wizard card shows the failure card
+	// backend drives the wizard steps (nil → sim semantics via flow.State
+	// timers). Step outcomes land in stepDone/stepErrPtr; atomics because
+	// the step goroutines write while View renders on other frames.
+	backend    flow.Backend
+	stepRun    atomic.Bool // a backend step is in flight
+	stepDone   [flow.StepCount]atomic.Bool
+	stepErrPtr atomic.Pointer[string] // non-nil → failure card
+
+	// almaVersion is the real --version string captured by step 2's
+	// CheckMac ("" under sim).
+	almaVersion atomic.Pointer[string]
 
 	// Landing setup-check (doctor) state. doctorReport lands once the
 	// goroutine behind "Run setup check" finishes; atomics because View
@@ -53,6 +68,161 @@ type App struct {
 	doctorRunning atomic.Bool
 
 	frameScheduled atomic.Bool
+}
+
+// ---------------------------------------------------------------------------
+// backend step plumbing
+
+// errorText returns the wizard failure-card text ("" when none).
+func (a *App) errorText() string {
+	if p := a.stepErrPtr.Load(); p != nil {
+		return *p
+	}
+	return ""
+}
+
+// setStepErr shows the failure card; empty clears it.
+func (a *App) setStepErr(s string) {
+	if s == "" {
+		a.stepErrPtr.Store(nil)
+		return
+	}
+	a.stepErrPtr.Store(&s)
+}
+
+// setAlmaVersion records step 2's real version string for the result line.
+func (a *App) setAlmaVersion(v string) {
+	if v == "" {
+		a.almaVersion.Store(nil)
+		return
+	}
+	a.almaVersion.Store(&v)
+}
+
+func (a *App) almaVersionText() string {
+	if p := a.almaVersion.Load(); p != nil {
+		return *p
+	}
+	return ""
+}
+
+// real reports whether a live backend drives the steps (vs sim timers).
+func (a *App) real() bool { return a.backend != nil }
+
+// stepFinished reports the live backend's done condition for a step.
+func (a *App) stepFinished(n flow.Step) bool {
+	if !a.real() {
+		return a.CanAdvance(time.Now())
+	}
+	return a.stepDone[n].Load()
+}
+
+// kickStep runs an auto-start backend step (2: CheckMac, 3: SetupHelper,
+// 5: Prove) off the UI thread. Step 4 is button-driven (openHelperWindow).
+func (a *App) kickStep(n flow.Step) {
+	var f func(context.Context) error
+	switch n {
+	case flow.StepYourMac:
+		f = a.backend.CheckMac
+	case flow.StepHelper:
+		f = a.backend.SetupHelper
+	case flow.StepReady:
+		f = a.backend.Prove
+	default:
+		return
+	}
+	if !a.stepRun.CompareAndSwap(false, true) {
+		return
+	}
+	a.scheduleFrame()
+	go func() {
+		err := f(context.Background())
+		if err == nil {
+			a.stepDone[n].Store(true)
+			if n == flow.StepReady {
+				a.backend.OpenAlma()
+			}
+			if n == flow.StepYourMac {
+				if rb, ok := a.backend.(*realbackend.Real); ok {
+					a.setAlmaVersion(rb.AlmaVersion)
+				}
+			}
+		} else {
+			a.setStepErr(err.Error())
+		}
+		a.stepRun.Store(false)
+		a.scheduleFrame()
+	}()
+}
+
+// openHelperWindow is step 4's button flow: open Magpie's UI, then wait
+// for the model — the one human step — off the UI thread.
+func (a *App) openHelperWindow() {
+	if !a.stepRun.CompareAndSwap(false, true) {
+		return
+	}
+	a.Step4Opened = true
+	a.Step4OpenedAt = time.Now()
+	a.scheduleFrame()
+	go func() {
+		err := a.backend.OpenHelperWindow(context.Background())
+		if err == nil {
+			err = a.backend.WaitForModel(context.Background())
+		}
+		if err == nil {
+			a.stepDone[flow.StepYourKey].Store(true)
+		} else {
+			a.setStepErr(err.Error())
+		}
+		a.stepRun.Store(false)
+		a.scheduleFrame()
+	}()
+}
+
+// retryStep re-runs the current step after "Try again".
+func (a *App) retryStep() {
+	switch a.Step {
+	case flow.StepYourMac, flow.StepHelper, flow.StepReady:
+		a.kickStep(a.Step)
+	case flow.StepYourKey:
+		a.openHelperWindow()
+	}
+}
+
+// continueStep is the wizard's advance affordance (footer button and
+// Space/Enter). Under sim it is the old flow.State advance; with a live
+// backend it advances only when the step's work finished, and step 5 runs
+// the real Prove → OpenAlma.
+func (a *App) continueStep(c *ui.Context) {
+	if a.real() {
+		if a.stepRun.Load() {
+			return
+		}
+		switch a.Step {
+		case flow.StepWelcome:
+			a.enterStep(1)
+		case flow.StepYourMac, flow.StepHelper, flow.StepYourKey:
+			if a.stepFinished(a.Step) {
+				a.enterStep(int(a.Step) + 1)
+			}
+		case flow.StepReady:
+			a.kickStep(flow.StepReady)
+		}
+		return
+	}
+	if a.CanAdvance(time.Now()) && a.Advance(time.Now()) == flow.ActionOpenAlma {
+		a.openAlma(c)
+	}
+}
+
+// launchAlma is the "Open Alma" affordance: the live backend opens Alma
+// (`open -a Alma`); sim keeps the old URL open.
+func (a *App) launchAlma(c *ui.Context) {
+	if rb, ok := a.backend.(*realbackend.Real); ok {
+		go rb.OpenAlma()
+		return
+	}
+	a.openAlma(c)
 }
 
 // runDoctor executes the setup gates off the UI thread and stores the
@@ -76,9 +246,9 @@ func (a *App) runDoctor() {
 // only — no keys, no tokens.
 func (a *App) helperReportText() string {
 	var b strings.Builder
-	if a.stepErr != "" {
+	if errText := a.errorText(); errText != "" {
 		fmt.Fprintf(&b, "Setup failed at step %d (%s): %s\n",
-			int(a.Step)+1, stepInfos[a.Step].label, a.stepErr)
+			int(a.Step)+1, stepInfos[a.Step].label, errText)
 	}
 	if rep := a.doctorReport.Load(); rep != nil {
 		b.WriteString(rep.PlainText())
@@ -92,6 +262,7 @@ func New(opts Options) *App {
 		State:    flow.NewSplash(time.Now()),
 		dark:     opts.Dark,
 		keyInput: "valma-demo-key",
+		backend:  opts.Backend,
 	}
 	switch opts.StartScreen {
 	case screenLanding:
@@ -132,9 +303,16 @@ func (a *App) scheduleFrame() {
 }
 
 // enterStep moves to wizard step n (App adapter over flow.State with the
-// real clock).
+// real clock). With a live backend, steps 2 and 3 kick their work on
+// entry; step 5's Prove runs on the footer button.
 func (a *App) enterStep(n int) {
 	a.State.EnterStep(flow.Step(n), time.Now())
+	if a.real() {
+		switch flow.Step(n) {
+		case flow.StepYourMac, flow.StepHelper:
+			a.kickStep(flow.Step(n))
+		}
+	}
 }
 
 // startWizard replays the wizard from step 1 with fresh transient state,
@@ -160,14 +338,12 @@ func (a *App) View(c *ui.Context) {
 		if c.Shortcut(0, ui.KeyEscape) {
 			a.ExitToLanding()
 		} else if c.Shortcut(0, ui.KeySpace) || c.Shortcut(0, ui.KeyEnter) {
-			if a.CanAdvance(now) && a.Advance(now) == flow.ActionOpenAlma {
-				a.openAlma(c)
-			}
+			a.continueStep(c)
 		}
 	case flow.Landing:
 		if c.Shortcut(0, ui.KeySpace) || c.Shortcut(0, ui.KeyEnter) {
 			if a.Completed {
-				a.openAlma(c)
+				a.launchAlma(c)
 			} else {
 				a.startWizard()
 			}
@@ -459,7 +635,7 @@ func (a *App) landingHero(c *ui.Context, p *Palette) {
 			Margin(4, 0, 0, 0).Children(func() {
 			if a.Completed {
 				if primaryButton(c, p, "Open Alma →", false).Clicked() {
-					a.openAlma(c)
+					a.launchAlma(c)
 				}
 				if ghostButton(c, p, "Set up again", 48, 18, 15, false).Clicked() {
 					a.startWizard()
@@ -540,12 +716,15 @@ func (a *App) viewFailure(c *ui.Context, p *Palette) {
 		Children(func() {
 			ui.Text(c, "Something went wrong").FontSize(15).FontWeight(700).
 				LineHeight(1.3).TextColor(p.Destructive).FillWidth()
-			ui.Text(c, a.stepErr).FontSize(13).LineHeight(1.4).
+			ui.Text(c, a.errorText()).FontSize(13).LineHeight(1.4).
 				TextColor(p.Foreground).FillWidth()
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Margin(4, 0, 0, 0).
 				Children(func() {
 					if outlineButton(c, p, "Try again").Clicked() {
-						a.stepErr = ""
+						a.setStepErr("")
+						if a.real() {
+							a.retryStep()
+						}
 					}
 					if ghostButton(c, p, "Copy report for my helper", 40, 16, 13, false).Clicked() {
 						c.WriteClipboard(a.helperReportText())
@@ -650,7 +829,7 @@ func (a *App) wizardCard(c *ui.Context, p *Palette) {
 		Padding(32, 36).Gap(18).Background(p.Card).Border(1, p.Border).
 		Radius(16).Children(func() {
 		ui.Column(c).FillWidth().Grow(1).Gap(16).Children(func() {
-			if a.stepErr != "" {
+			if errText := a.errorText(); errText != "" {
 				a.viewFailure(c, p)
 				return
 			}
@@ -675,17 +854,24 @@ func (a *App) wizardCard(c *ui.Context, p *Palette) {
 				if back.Clicked() && a.Step > 0 {
 					a.enterStep(int(a.Step) - 1)
 				}
-				label := "Continue"
+				label, disabled := "Continue", false
 				switch int(a.Step) {
 				case 0:
 					label = "Get started"
 				case 4:
 					label = "Open Alma and start chatting"
-				}
-				if primaryButton(c, p, label, false).Clicked() {
-					if a.Advance(time.Now()) == flow.ActionOpenAlma {
-						a.openAlma(c)
+					if a.real() {
+						disabled = a.stepRun.Load() && !a.stepDone[flow.StepReady].Load()
+						if a.stepRun.Load() && !a.stepDone[flow.StepReady].Load() {
+							label = "Running the final check…"
+						}
 					}
+				}
+				if a.real() && a.Step >= flow.StepYourMac && a.Step <= flow.StepYourKey {
+					disabled = a.stepRun.Load() || !a.stepFinished(a.Step)
+				}
+				if primaryButton(c, p, label, disabled).Clicked() {
+					a.continueStep(c)
 				}
 			})
 	})
@@ -715,6 +901,9 @@ func (a *App) stepWelcome(c *ui.Context, p *Palette) {
 func (a *App) stepYourMac(c *ui.Context, p *Palette) {
 	now := time.Now()
 	checking := !a.Step2Check(now)
+	if a.real() {
+		checking = !a.stepFinished(flow.StepYourMac)
+	}
 	if checking {
 		a.scheduleFrame()
 	}
@@ -731,7 +920,11 @@ func (a *App) stepYourMac(c *ui.Context, p *Palette) {
 				LineHeight(1.3).TextColor(p.MutedForeground)
 		} else {
 			checkCircle(c, p, 22)
-			ui.Text(c, "Alma found — version 0.4.3142 ✓").FontSize(14).
+			version := "0.4.3142"
+			if a.real() {
+				version = a.almaVersionText()
+			}
+			ui.Text(c, fmt.Sprintf("Alma found — version %s ✓", version)).FontSize(14).
 				FontWeight(600).LineHeight(1.3).TextColor(p.Foreground)
 		}
 	})
@@ -744,6 +937,9 @@ func (a *App) stepYourMac(c *ui.Context, p *Palette) {
 func (a *App) stepHelper(c *ui.Context, p *Palette) {
 	now := time.Now()
 	done := a.Step3Phase(now)
+	if a.real() && a.stepFinished(flow.StepHelper) {
+		done = 3
+	}
 	if done < 3 {
 		a.scheduleFrame()
 	}
@@ -786,6 +982,9 @@ func (a *App) stepHelper(c *ui.Context, p *Palette) {
 func (a *App) stepYourKey(c *ui.Context, p *Palette) {
 	now := time.Now()
 	connected := a.Step4Connected(now)
+	if a.real() {
+		connected = a.stepFinished(flow.StepYourKey)
+	}
 	if !connected {
 		a.scheduleFrame()
 	}
@@ -808,13 +1007,18 @@ func (a *App) stepYourKey(c *ui.Context, p *Palette) {
 				LineHeight(1.3).TextColor(p.Success)
 		} else {
 			pulse := 0.45 + 0.55*(0.5+0.5*float32(math.Sin(float64(now.Second())*2*math.Pi/1.4)))
+			if a.real() && a.stepRun.Load() {
+				pulse = 0.45 + 0.55*(0.5+0.5*float32(math.Sin(float64(time.Since(a.Step4OpenedAt))*4*math.Pi/1.4)))
+			}
 			ui.Box(c).Width(8).Height(8).Radius(4).Background(p.Primary).
 				Opacity(pulse).Shrink(0)
 			ui.Text(c, "Waiting for your model…").FontSize(13.5).
 				FontWeight(500).LineHeight(1.3).TextColor(p.MutedForeground)
 		}
 		if outlineButton(c, p, "Open the helper window").Clicked() {
-			if !a.Step4Opened {
+			if a.real() {
+				a.openHelperWindow()
+			} else if !a.Step4Opened {
 				a.Step4Opened = true
 				a.Step4OpenedAt = time.Now()
 			}
