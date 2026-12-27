@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# vclaw-alma seed wizard: Alma + magpied (headless Magpie gateway) + first
+# Valma seed wizard: Alma + magpied (headless Magpie gateway) + first
 # hosted model, live end to end. Generated on the /wizard skill template
 # (library section copied verbatim; stages authored for this template).
 # Run: bash wizard.sh          # full guided seed
@@ -200,7 +200,7 @@ finish() {
 }
 
 # ──────────────────────────────────────────────────────────────────────────
-# STAGES: vclaw-alma seed. Machine steps run themselves; the only human
+# STAGES: Valma seed. Machine steps run themselves; the only human
 # input is a pause at the Magpie UI, where the provider key is entered by
 # the human alone. Nothing secret is captured here.
 # ──────────────────────────────────────────────────────────────────────────
@@ -249,7 +249,7 @@ run_wizard() {
 
 TOTAL_STAGES=6
 
-banner "vclaw-alma seed: Alma + magpied + your first hosted model"
+banner "Valma seed: Alma + magpied + your first hosted model"
 
 # ── Stage 1: Alma present and running ────────────────────────────────────
 stage "Alma"
@@ -342,7 +342,7 @@ fi
 stage "Live check"
 say "Sending one real prompt through Alma → magpied → GLM (this can take ~30 s)."
 REPLY_MARK="ALMA_MAGPIE_OK"
-TID=$("$ALMA_BIN" thread spawn "vclaw-alma seed check" "Reply with exactly this one word and nothing else: $REPLY_MARK" 2>/dev/null | tail -1 | tr -d '[:space:]')
+TID=$("$ALMA_BIN" thread spawn "valma seed check" "Reply with exactly this one word and nothing else: $REPLY_MARK" 2>/dev/null | tail -1 | tr -d '[:space:]')
 [[ -n "$TID" ]] || die "could not spawn the check thread in Alma" "is the CLI current? open Alma once, then re-run."
 "$ALMA_BIN" thread wait "$TID" --timeout 120 >/dev/null 2>&1 || true
 if grep -q "$REPLY_MARK" < <("$ALMA_BIN" thread messages "$TID" 5 2>/dev/null); then
@@ -353,7 +353,7 @@ fi
 
 finish
 
-note "Next: onboard your first agent — paste PROMPT.md into its Alma chat pane."
+note "Next: add more providers or routing groups in Magpie - models reach Alma automatically while it is open."
 note "Re-check any time: bash ${BASH_SOURCE[0]} doctor"
 }
 

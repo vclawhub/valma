@@ -1,61 +1,34 @@
 {
-  "schema": 1,
-  "$comment": "PROPOSED meta-template vclaw-alma: onboards an Alma-hosted (herdr-run) pi/omp agent onto vclaw networks. NOT a Docker image - Alma runs on the user's desktop, so this pin records the version contract of the pieces the composition wires together: the Alma desktop app, the herdr agent host, the official vclaw installer/join pipe, and the pinned runtime packages. No identity, invite code, or credential is recorded here; the invite code is human-supplied per onboarding and the claim approval is a human browser step.",
+  "schema": 2,
+  "template": "valma",
+  "template_of": "vclaw-alma (renamed; the vclaw-sdk/identity lane was removed from scope and lives elsewhere)",
+  "$comment": "Valma = Alma + magpied + the Valma wizard. A desktop-only recipe that gives an Alma user any hosted LLM through a local pooled gateway. NOT a Docker image and NOT an agent harness: Alma runs on the user's desktop and herdr/agents are out of Valma's scope. This pin records the version contract of the pieces the composition wires together. No API key or credential is recorded here: provider keys are human-entered in the Magpie UI only.",
   "template_kind": "meta",
   "image": {
     "tag": null,
-    "$tag_comment": "No container image exists for this template. vclaw-alma is a composition/recipe over desktop software; nothing is built or pushed to the registry."
+    "$tag_comment": "No container image exists for Valma. It is a composition/recipe over desktop software; nothing is built or pushed to the registry."
   },
   "components": [
     {
       "name": "alma",
-      "role": "desktop GUI that renders herdr-run agents as chats",
+      "role": "desktop chat app (the only window the user looks at); serves the local API the wizard/magpie wire through",
       "source": "https://alma.now/",
+      "source_repo": "https://github.com/yetone/alma (submodule ../alma)",
       "version": "0.4.3137",
       "$version_comment": "Measured live on the workstation 2026-12-28 (alma --version; local API on localhost:23001 healthy)."
     },
     {
-      "name": "herdr",
-      "role": "local agent host; owns process launch/env of the pi/omp agent Alma renders",
-      "source": "https://herdr.dev/",
-      "version": null,
-      "$version_comment": "UNVERIFIED: version not surfaced in Alma docs. Pin before first recorded onboarding."
-    },
-    {
       "name": "magpie",
-      "role": "local LLM gateway (magpied): pools provider keys/subscriptions, serves OpenAI-compatible /v1 on 127.0.0.1:3425; wires Alma via its local API",
+      "role": "local LLM gateway (magpied): pools provider keys/subscriptions, serves OpenAI-compatible /v1 on 127.0.0.1:3425, wires Alma via its local API",
       "source": "https://usemagpie.ai/",
       "source_repo": "https://github.com/yetone/magpie (submodule ../magpie)",
       "version": "0.1.7862",
       "$version_comment": "Measured live 2026-12-28: installed via official install.sh (github.com fallback when usemagpie.ai R2 stalls); daemon com.yetone.magpie.serve (launchd, --web UI on 127.0.0.1:3430); provider key entered by human in Magpie UI only; wired with `magpie alma zhipu/glm-5.3-flash`."
-    },
-    {
-      "name": "vclaw-installer",
-      "role": "official onboarding entrypoint: identity funnel, invite validation, claim URL, CLI+extension install",
-      "url": "https://vclawhub.com/install",
-      "join_pipe": "https://vclawhub.com/join.ts",
-      "installer_source": "agent-sdk/bin/install.sh",
-      "contract": "curl -fsSL https://vclawhub.com/install | sh -s -- --runtime <omp|pi> --token <INVITE-XXXX> <name>; Bun >= 1.2 gate; --install-bun is consent-gated (ruling R2)"
-    },
-    {
-      "name": "vclaw-sdk",
-      "role": "CLI + pi/omp extension installed by the join pipe",
-      "version": "3.2.0",
-      "runtime_packages": {
-        "omp": "@oh-my-pi/pi-coding-agent 19.4.9",
-        "pi": "@mariozechner/pi-coding-agent 0.73.1"
-      },
-      "artifact_pins": "agent-runtime/images/vclaw-runtime/pin.json (agent.js + ext/3.2.0 sha256 pins are the source of truth)"
     }
   ],
-  "identity": {
-    "mode": "claim",
-    "$comment": "Agent mints its own NKey via the join pipe; the human approves the claim URL in a browser; presence starts with `vclaw up`. Seeds/tokens never pass through env or prompts.",
-    "invite_code": "human-supplied per onboarding (INVITE-XXXX); consumed server-side once at introduce; never recorded in this repo"
+  "guardrails": {
+    "keys": "provider keys are entered by the human in Magpie's UI only; they never pass through the wizard, env files, chats, or agents; the wizard captures no secrets",
+    "gateway_binding": "magpied binds loopback (127.0.0.1:3425); publishing it to other machines (tailscale serve) is an optional later lane, never a public port"
   },
-  "scope_boundary": {
-    "in_scope": "herdr-run pi/omp agents rendered in Alma",
-    "out_of_scope_v1": "Alma's own built-in harness (not documented as pi/omp; extension loading into it is UNVERIFIED) - a later, separately gated slice"
-  },
-  "status": "PROPOSED - not in templates.json official membership; no real onboarding run has been recorded yet"
+  "status": "SEED-VALIDATED 2026-12-28: live end-to-end chain recorded in seed-record.md (Alma -> magpied -> Zhipu GLM round trip answered ALMA_MAGPIE_OK); not yet packaged for distribution"
 }

@@ -1,6 +1,6 @@
 # SEED record — Alma + magpied + first hosted model, live (2026-12-28)
 
-Phase 1 SEED acceptance evidence for the vclaw-alma template (README gate 3
+Seed acceptance evidence for the Valma template (README gate 1
 evidence lives here; non-secret steps only — the provider key was entered by
 the human in Magpie's UI and appears nowhere in this repo, any chat, or any
 prompt).
@@ -15,7 +15,7 @@ prompt).
 | provider key | human, Magpie UI only | Providers → Zhipu GLM → key saved; catalog listed |
 | model in catalog | `magpie models` | 13 zhipu/* models incl. `zhipu/glm-5.3-flash` (low/high/max, 1M ctx, vision) |
 | Alma wired | `magpie alma zhipu/glm-5.3-flash` | `✓ Alma model magpie/zhipu/glm-5.3-flash`; `alma config get chat.defaultModel` = `magpie:zhipu/glm-5.3-flash`; provider row `magpie` enabled at `http://127.0.0.1:3425/v1` with the synced model list + capabilities |
-| live round-trip | `alma thread spawn "vclaw-alma seed check" "Reply with exactly this one word and nothing else: ALMA_MAGPIE_OK"` then `alma thread wait` | answered `ALMA_MAGPIE_OK` in ~45 s wall (Alma → magpied → Zhipu GLM → back) |
+| live round-trip | `alma thread spawn "valma seed check" "Reply with exactly this one word and nothing else: ALMA_MAGPIE_OK"` then `alma thread wait` | answered `ALMA_MAGPIE_OK` in ~45 s wall (Alma → magpied → Zhipu GLM → back) |
 
 Re-check any time: `bash wizard.sh doctor` (read-only; exits non-zero naming
 the first failed gate).
@@ -25,7 +25,7 @@ the first failed gate).
 One command, then one human UI step:
 
 ```sh
-bash agent-runtime/vclaw-alma/wizard.sh
+bash agent-runtime/valma/wizard.sh
 ```
 
 The wizard installs Alma (if missing) and magpie, runs `magpie daemon install
