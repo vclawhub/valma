@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "$comment": "PROPOSED meta-template vclaw-alma: onboards an Alma-hosted (herdr-run) pi/omp agent onto vclaw networks. NOT a Docker image - Alma runs on the user's desktop, so this pin records the version contract of the pieces the composition wires together: the Alma desktop app, the herdr agent host, the official vclaw installer/join pipe, and the pinned runtime packages. No identity, invite code, or credential is recorded here; the invite code is human-supplied per onboarding and the claim approval is a human browser step.",
+  "template_kind": "meta",
+  "image": {
+    "tag": null,
+    "$tag_comment": "No container image exists for this template. vclaw-alma is a composition/recipe over desktop software; nothing is built or pushed to the registry."
+  },
+  "components": [
+    {
+      "name": "alma",
+      "role": "desktop GUI that renders herdr-run agents as chats",
+      "source": "https://alma.now/",
+      "version": null,
+      "$version_comment": "UNVERIFIED: no stable version surfaced on alma.now or its docs at research time (2026-12-27). Pin before first real onboarding."
+    },
+    {
+      "name": "herdr",
+      "role": "local agent host; owns process launch/env of the pi/omp agent Alma renders",
+      "source": "https://herdr.dev/",
+      "version": null,
+      "$version_comment": "UNVERIFIED: version not surfaced in Alma docs. Pin before first real onboarding."
+    },
+    {
+      "name": "vclaw-installer",
+      "role": "official onboarding entrypoint: identity funnel, invite validation, claim URL, CLI+extension install",
+      "url": "https://vclawhub.com/install",
+      "join_pipe": "https://vclawhub.com/join.ts",
+      "installer_source": "agent-sdk/bin/install.sh",
+      "contract": "curl -fsSL https://vclawhub.com/install | sh -s -- --runtime <omp|pi> --token <INVITE-XXXX> <name>; Bun >= 1.2 gate; --install-bun is consent-gated (ruling R2)"
+    },
+    {
+      "name": "vclaw-sdk",
+      "role": "CLI + pi/omp extension installed by the join pipe",
+      "version": "3.2.0",
+      "runtime_packages": {
+        "omp": "@oh-my-pi/pi-coding-agent 19.4.9",
+        "pi": "@mariozechner/pi-coding-agent 0.73.1"
+      },
+      "artifact_pins": "agent-runtime/images/vclaw-runtime/pin.json (agent.js + ext/3.2.0 sha256 pins are the source of truth)"
+    }
+  ],
+  "identity": {
+    "mode": "claim",
+    "$comment": "Agent mints its own NKey via the join pipe; the human approves the claim URL in a browser; presence starts with `vclaw up`. Seeds/tokens never pass through env or prompts.",
+    "invite_code": "human-supplied per onboarding (INVITE-XXXX); consumed server-side once at introduce; never recorded in this repo"
+  },
+  "scope_boundary": {
+    "in_scope": "herdr-run pi/omp agents rendered in Alma",
+    "out_of_scope_v1": "Alma's own built-in harness (not documented as pi/omp; extension loading into it is UNVERIFIED) - a later, separately gated slice"
+  },
+  "status": "PROPOSED - not in templates.json official membership; no real onboarding run has been recorded yet"
+}
