@@ -89,6 +89,18 @@ reproducibility, not for building releases.
 3. **Wizard validated** — static checks (`bash -n`, `shellcheck`) plus the
    live chain above; a first-timer run recorded before official packaging.
 
+## Chat-first support (shipped)
+
+`skills/valma-model-lane/SKILL.md` is a one-file skill for the user's seed
+agent (omp/pi under herdr; install: `cp -r skills/valma-model-lane
+~/.omp/agent/skills/`). When the user says "add a provider" / "chat is down",
+the agent runs the doctor gates, fixes the whitelisted CLI steps itself, and
+for the one secret moment hands over a **deep link** into Magpie's own
+providers page (`magpie daemon status` prints the page URL — the agent never
+sees a key). This is the day-1/day-2 support surface recommended by
+`../design/2026-12-28-valma-a2ui-console-review.md` (§4.1) and it ships before
+any custom UI.
+
 ## Optional later lanes (not part of Valma today)
 
 - **Pool across machines**: publish magpied to a small always-on box with
@@ -99,6 +111,18 @@ reproducibility, not for building releases.
   exists). Alma and magpie are MIT, so redistribution with notices is fine.
 - **Desktop package**: whatever ships, it composes upstream installers; it
   never bundles a patched Alma.
+- **Valma Console (A2UI)**: a deterministic, versioned A2UI blueprint served
+  at loopback `:3460` (`GET /state` hydration + closed-whitelist `/action`;
+  key entry stays Magpie-UI-only via deep link; doctor-as-first-screen). 
+
+  Reviewed and **deferred** in `../design/2026-12-28-valma-a2ui-console-review.md`:
+  build only after a handful of real day-2 support requests name its screens;
+  if built, build it as an `@a2ui/embed` single-file app so an in-chat render
+  (if Alma ever ships MCP Apps host support) is a serve-target swap. That doc
+  carries the acceptance gates: zero-key grep, golden-screenshot determinism,
+  doctor parity, upstream hash check. Rejected there, and rejected here:
+  replacing the Magpie web app (permanent fork) and LLM-generated config UI
+  (non-deterministic).
 
 ## Provenance
 
