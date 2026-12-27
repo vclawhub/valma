@@ -1,0 +1,10 @@
+{
+  "$comment": "Valma macOS app bundle config. Minimal on purpose. LSUIElement (menu-bar-only, no Dock icon) is finalized in S6 packaging — not set here yet.",
+  "name": "Valma",
+  "identifier": "app.vclawhub.valma",
+  "version": "0.1.0",
+  "out": "build",
+  "macos": {
+    "infoPlist": {}
+  }
+}

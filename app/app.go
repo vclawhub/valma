@@ -8,14 +8,14 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/vclawhub/valma/app/internal/flow"
 )
 
 const (
 	screenSplash  = "splash"
 	screenLanding = "landing"
 	screenWizard  = "wizard"
-
-	stepCount = 5
 
 	// Header clearance for the macOS traffic lights (64px reserved strip).
 	headerLeft = 84.0
@@ -32,22 +32,16 @@ type Options struct {
 
 // App holds all Valma window state.
 type App struct {
+	// State is Valma's flow state machine: screens, wizard step, completed
+	// flag and the per-step timing state.
+	flow.State
+
 	win  *mygo.Window
 	dark bool
 
-	screen           string // splash | landing | wizard
-	step             int    // 0..4 within wizard
-	completed        bool
-	splashStart      time.Time
-	landingInventory bool
-
-	// Transient animation state, reset when a step is (re)entered.
-	step2Start    time.Time // "Checking your Mac" check
-	step3Start    time.Time // helper setup status lines
-	step4Opened   bool      // helper window opened
-	step4OpenedAt time.Time // when it was opened
-
 	keyInput string // mock masked key in the helper window preview
+
+	stepErr string // when non-empty, the wizard card shows the failure card
 
 	frameScheduled atomic.Bool
 }
@@ -55,22 +49,21 @@ type App struct {
 // New builds the app state for the requested start screen.
 func New(opts Options) *App {
 	a := &App{
-		dark:        opts.Dark,
-		screen:      screenSplash,
-		splashStart: time.Now(),
-		keyInput:    "valma-demo-key",
+		State:    flow.NewSplash(time.Now()),
+		dark:     opts.Dark,
+		keyInput: "valma-demo-key",
 	}
 	switch opts.StartScreen {
 	case screenLanding:
-		a.screen = screenLanding
+		a.Screen = flow.Landing
 	case screenWizard:
-		a.screen = screenWizard
+		a.Screen = flow.Wizard
 		a.enterStep(0)
 	case screenSplash:
 		// stay on the splash
 	default:
 		if opts.SkipSplash {
-			a.screen = screenLanding
+			a.Screen = flow.Landing
 		}
 	}
 	return a
@@ -98,69 +91,16 @@ func (a *App) scheduleFrame() {
 	}
 }
 
+// enterStep moves to wizard step n (App adapter over flow.State with the
+// real clock).
 func (a *App) enterStep(n int) {
-	a.step = n
-	now := time.Now()
-	switch n {
-	case 1:
-		a.step2Start = now
-	case 2:
-		a.step3Start = now
-	case 3:
-		a.step4Opened = false
-		a.step4OpenedAt = time.Time{}
-	}
-	if n == stepCount-1 {
-		a.completed = true
-	}
+	a.State.EnterStep(flow.Step(n), time.Now())
 }
 
+// startWizard replays the wizard from step 1 with fresh transient state,
+// keeping completed.
 func (a *App) startWizard() {
-	a.screen = screenWizard
-	a.enterStep(0)
-}
-
-func (a *App) step2Checked(now time.Time) bool {
-	return now.Sub(a.step2Start) >= 700*time.Millisecond
-}
-
-func (a *App) step3Done(now time.Time) int {
-	elapsed := now.Sub(a.step3Start)
-	switch {
-	case elapsed >= 1800*time.Millisecond:
-		return 3
-	case elapsed >= 1200*time.Millisecond:
-		return 2
-	case elapsed >= 600*time.Millisecond:
-		return 1
-	default:
-		return 0
-	}
-}
-
-func (a *App) step4Connected(now time.Time) bool {
-	return a.step4Opened && now.Sub(a.step4OpenedAt) >= 1200*time.Millisecond
-}
-
-func (a *App) canAdvance(now time.Time) bool {
-	switch a.step {
-	case 1:
-		return a.step2Checked(now)
-	case 2:
-		return a.step3Done(now) == 3
-	case 3:
-		return a.step4Connected(now)
-	default:
-		return true
-	}
-}
-
-func (a *App) advance(c *ui.Context, now time.Time) {
-	if a.step < stepCount-1 {
-		a.enterStep(a.step + 1)
-		return
-	}
-	a.openAlma(c)
+	a.State.StartWizard(time.Now())
 }
 
 func (a *App) openAlma(c *ui.Context) {
@@ -170,23 +110,23 @@ func (a *App) openAlma(c *ui.Context) {
 // View builds one frame of the Valma window.
 func (a *App) View(c *ui.Context) {
 	now := time.Now()
-	switch a.screen {
-	case screenSplash:
-		if now.Sub(a.splashStart) >= 2000*time.Millisecond ||
+	switch a.Screen {
+	case flow.Splash:
+		if a.SplashAutoAdvance(now) ||
 			c.Shortcut(0, ui.KeySpace) || c.Shortcut(0, ui.KeyEnter) || c.Shortcut(0, ui.KeyEscape) {
-			a.screen = screenLanding
+			a.SplashSkip()
 		}
-	case screenWizard:
+	case flow.Wizard:
 		if c.Shortcut(0, ui.KeyEscape) {
-			a.screen = screenLanding
+			a.ExitToLanding()
 		} else if c.Shortcut(0, ui.KeySpace) || c.Shortcut(0, ui.KeyEnter) {
-			if a.canAdvance(now) {
-				a.advance(c, now)
+			if a.CanAdvance(now) && a.Advance(now) == flow.ActionOpenAlma {
+				a.openAlma(c)
 			}
 		}
-	case screenLanding:
+	case flow.Landing:
 		if c.Shortcut(0, ui.KeySpace) || c.Shortcut(0, ui.KeyEnter) {
-			if a.completed {
+			if a.Completed {
 				a.openAlma(c)
 			} else {
 				a.startWizard()
@@ -196,10 +136,10 @@ func (a *App) View(c *ui.Context) {
 
 	p := palette(a.dark)
 	ui.Themed(c, uiTheme(a.dark)).Fill().Children(func() {
-		switch a.screen {
-		case screenSplash:
+		switch a.Screen {
+		case flow.Splash:
 			a.viewSplash(c, p)
-		case screenWizard:
+		case flow.Wizard:
 			a.viewWizard(c, p)
 		default:
 			a.viewLanding(c, p)
@@ -275,7 +215,7 @@ func h2(c *ui.Context, p *Palette, s string, size float32) ui.Element {
 // S0 — splash
 
 func (a *App) viewSplash(c *ui.Context, p *Palette) {
-	elapsed := time.Since(a.splashStart)
+	elapsed := time.Since(a.SplashStart)
 	if elapsed < 2000*time.Millisecond {
 		a.scheduleFrame()
 	}
@@ -305,7 +245,7 @@ func (a *App) viewSplash(c *ui.Context, p *Palette) {
 
 	ui.Column(c).Fill().Background(p.Background).
 		OnClick(func() {
-			a.screen = screenLanding
+			a.SplashSkip()
 			c.Invalidate()
 		}).Children(func() {
 		ui.Column(c).FillWidth().Grow(1).Justify(ui.Center).AlignItems(ui.Center).
@@ -372,7 +312,7 @@ func (a *App) landingTopBar(c *ui.Context, p *Palette) ui.Element {
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 			// Status pill.
 			var pill ui.Element
-			if a.completed {
+			if a.Completed {
 				pill = ui.Box(c).Padding(5, 12).Radius(999).
 					Background(p.Success.Alpha(0.14)).Children(func() {
 					ui.Text(c, "● Setup complete").FontSize(12).FontWeight(600).
@@ -411,7 +351,7 @@ func (a *App) landingHero(c *ui.Context, p *Palette) {
 
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Justify(ui.Center).
 			Margin(4, 0, 0, 0).Children(func() {
-			if a.completed {
+			if a.Completed {
 				if primaryButton(c, p, "Open Alma →", false).Clicked() {
 					a.openAlma(c)
 				}
@@ -423,12 +363,12 @@ func (a *App) landingHero(c *ui.Context, p *Palette) {
 					a.startWizard()
 				}
 				if ghostButton(c, p, "What gets installed? ▾", 48, 18, 15, false).Clicked() {
-					a.landingInventory = !a.landingInventory
+					a.Inventory = !a.Inventory
 				}
 			}
 		})
 
-		if a.landingInventory && !a.completed {
+		if a.Inventory && !a.Completed {
 			ui.Column(c).MaxWidth(640).FillWidth().Background(p.Card).
 				Border(1, p.Border).Radius(14).Padding(18, 20).Gap(8).
 				Children(func() {
@@ -484,6 +424,28 @@ func (a *App) landingFooter(c *ui.Context, p *Palette) ui.Element {
 	})
 }
 
+// viewFailure renders the step-error card: a Destructive-bordered card with
+// the reason line and the recovery actions. "Try again" clears the error so
+// the step can retry; "Copy report for my helper" exposes the copy affordance
+// (the native window owns the clipboard).
+func (a *App) viewFailure(c *ui.Context, p *Palette) {
+	ui.Column(c).FillWidth().Gap(12).Padding(16, 18).
+		Background(p.Card).Border(1, p.Destructive).Radius(12).
+		Children(func() {
+			ui.Text(c, "Something went wrong").FontSize(15).FontWeight(700).
+				LineHeight(1.3).TextColor(p.Destructive).FillWidth()
+			ui.Text(c, a.stepErr).FontSize(13).LineHeight(1.4).
+				TextColor(p.Foreground).FillWidth()
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Margin(4, 0, 0, 0).
+				Children(func() {
+					if outlineButton(c, p, "Try again").Clicked() {
+						a.stepErr = ""
+					}
+					ghostButton(c, p, "Copy report for my helper", 40, 16, 13, false)
+				})
+		})
+}
+
 // ---------------------------------------------------------------------------
 // S2 — wizard
 
@@ -505,14 +467,14 @@ func (a *App) wizardHeader(c *ui.Context, p *Palette) ui.Element {
 		Justify(ui.SpaceBetween).DragWindow().Children(func() {
 		ui.Box(c).Width(120).Children(func() {
 			if ghostButton(c, p, "← Home", 30, 10, 12.5, false).Clicked() {
-				a.screen = screenLanding
+				a.ExitToLanding()
 			}
 		})
 		ui.Row(c).Grow(1).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 			a.stepper(c, p)
 		})
 		ui.Box(c).Width(120).AlignItems(ui.End).Justify(ui.Center).Children(func() {
-			ui.Text(c, fmt.Sprintf("%d of %d", a.step+1, stepCount)).
+			ui.Text(c, fmt.Sprintf("%d of %d", int(a.Step)+1, flow.StepCount)).
 				FontSize(12).LineHeight(1.2).TextColor(p.MutedForeground)
 		})
 	})
@@ -522,7 +484,7 @@ type stepInfo struct {
 	label string
 }
 
-var stepInfos = [stepCount]stepInfo{
+var stepInfos = [flow.StepCount]stepInfo{
 	{"Welcome"},
 	{"Your Mac"},
 	{"Helper"},
@@ -535,12 +497,12 @@ func (a *App) stepper(c *ui.Context, p *Palette) {
 		for i, info := range stepInfos {
 			if i > 0 {
 				conn := ui.Box(c).Width(28).Height(1).Background(p.Border)
-				if i <= a.step {
+				if i <= int(a.Step) {
 					conn.Background(p.Success)
 				}
 			}
-			done := i < a.step
-			active := i == a.step
+			done := i < int(a.Step)
+			active := i == int(a.Step)
 			ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
 				circle := ui.Box(c).Width(24).Height(24).Radius(12).
 					Justify(ui.Center).AlignItems(ui.Center).Shrink(0)
@@ -580,7 +542,11 @@ func (a *App) wizardCard(c *ui.Context, p *Palette) {
 		Padding(32, 36).Gap(18).Background(p.Card).Border(1, p.Border).
 		Radius(16).Children(func() {
 		ui.Column(c).FillWidth().Grow(1).Gap(16).Children(func() {
-			switch a.step {
+			if a.stepErr != "" {
+				a.viewFailure(c, p)
+				return
+			}
+			switch int(a.Step) {
 			case 0:
 				a.stepWelcome(c, p)
 			case 1:
@@ -597,21 +563,19 @@ func (a *App) wizardCard(c *ui.Context, p *Palette) {
 		// Footer row: Back on the left, step-specific primary on the right.
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).
 			Children(func() {
-				back := ghostButton(c, p, "Back", 40, 16, 14, a.step == 0)
-				if back.Clicked() && a.step > 0 {
-					a.enterStep(a.step - 1)
+				back := ghostButton(c, p, "Back", 40, 16, 14, a.Step == 0)
+				if back.Clicked() && a.Step > 0 {
+					a.enterStep(int(a.Step) - 1)
 				}
 				label := "Continue"
-				switch a.step {
+				switch int(a.Step) {
 				case 0:
 					label = "Get started"
 				case 4:
 					label = "Open Alma and start chatting"
 				}
 				if primaryButton(c, p, label, false).Clicked() {
-					if a.step < stepCount-1 {
-						a.enterStep(a.step + 1)
-					} else {
+					if a.Advance(time.Now()) == flow.ActionOpenAlma {
 						a.openAlma(c)
 					}
 				}
@@ -642,7 +606,7 @@ func (a *App) stepWelcome(c *ui.Context, p *Palette) {
 
 func (a *App) stepYourMac(c *ui.Context, p *Palette) {
 	now := time.Now()
-	checking := !a.step2Checked(now)
+	checking := !a.Step2Check(now)
 	if checking {
 		a.scheduleFrame()
 	}
@@ -671,7 +635,7 @@ func (a *App) stepYourMac(c *ui.Context, p *Palette) {
 
 func (a *App) stepHelper(c *ui.Context, p *Palette) {
 	now := time.Now()
-	done := a.step3Done(now)
+	done := a.Step3Phase(now)
 	if done < 3 {
 		a.scheduleFrame()
 	}
@@ -713,7 +677,7 @@ func (a *App) stepHelper(c *ui.Context, p *Palette) {
 
 func (a *App) stepYourKey(c *ui.Context, p *Palette) {
 	now := time.Now()
-	connected := a.step4Connected(now)
+	connected := a.Step4Connected(now)
 	if !connected {
 		a.scheduleFrame()
 	}
@@ -742,9 +706,9 @@ func (a *App) stepYourKey(c *ui.Context, p *Palette) {
 				FontWeight(500).LineHeight(1.3).TextColor(p.MutedForeground)
 		}
 		if outlineButton(c, p, "Open the helper window").Clicked() {
-			if !a.step4Opened {
-				a.step4Opened = true
-				a.step4OpenedAt = time.Now()
+			if !a.Step4Opened {
+				a.Step4Opened = true
+				a.Step4OpenedAt = time.Now()
 			}
 		}
 	})

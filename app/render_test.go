@@ -24,7 +24,7 @@ func TestRenderStates(t *testing.T) {
 	states := []state{
 		{"splash", func() *App {
 			a := New(Options{StartScreen: screenSplash})
-			a.splashStart = now.Add(-400 * time.Millisecond)
+			a.SplashStart = now.Add(-400 * time.Millisecond)
 			return a
 		}},
 		{"landing", func() *App {
@@ -32,7 +32,7 @@ func TestRenderStates(t *testing.T) {
 		}},
 		{"landing-done", func() *App {
 			a := New(Options{SkipSplash: true})
-			a.completed = true
+			a.Completed = true
 			return a
 		}},
 		{"wizard-1", func() *App {
@@ -42,20 +42,20 @@ func TestRenderStates(t *testing.T) {
 		{"wizard-2", func() *App {
 			a := New(Options{StartScreen: screenWizard})
 			a.enterStep(1)
-			a.step2Start = now.Add(-1 * time.Second)
+			a.Step2Start = now.Add(-1 * time.Second)
 			return a
 		}},
 		{"wizard-3", func() *App {
 			a := New(Options{StartScreen: screenWizard})
 			a.enterStep(2)
-			a.step3Start = now.Add(-3 * time.Second)
+			a.Step3Start = now.Add(-3 * time.Second)
 			return a
 		}},
 		{"wizard-4", func() *App {
 			a := New(Options{StartScreen: screenWizard})
 			a.enterStep(3)
-			a.step4Opened = true
-			a.step4OpenedAt = now.Add(-2 * time.Second)
+			a.Step4Opened = true
+			a.Step4OpenedAt = now.Add(-2 * time.Second)
 			return a
 		}},
 		{"wizard-5", func() *App {

@@ -1,0 +1,47 @@
+{
+  "$comment": "The single source of truth for Valma's doctor gates. wizard.sh doctor executes these (in order); skills/valma-model-lane/SKILL.md cites this file as the truth; installer/internal/steps consumes the same file next iteration (installer lane). CHECK and FIX_HINT are shell fragments evaluated by wizard.sh doctor with these variables in scope: MAGPIE_BIN (magpie CLI path or empty), ALMA_BIN (alma CLI path or empty), MODEL (wired model id). Keep commands read-only. No secrets: gates capture nothing.",
+  "gates": [
+    {
+      "id": "alma-api",
+      "title": "Alma local API on 23001",
+      "check": "curl -m 3 -sf -o /dev/null http://127.0.0.1:23001/api/settings",
+      "fix_hint": "open the Alma app (it serves its local API while running)"
+    },
+    {
+      "id": "magpie-cli",
+      "title": "magpie CLI installed",
+      "check": "[[ -n \"$MAGPIE_BIN\" ]]",
+      "fix_hint": "install magpie: curl -fsSL https://usemagpie.ai/install.sh | sh"
+    },
+    {
+      "id": "magpie-daemon",
+      "title": "magpie daemon service installed",
+      "check": "\"$MAGPIE_BIN\" daemon status >/dev/null 2>&1",
+      "fix_hint": "run: magpie daemon install --web"
+    },
+    {
+      "id": "gateway-up",
+      "title": "gateway answers on 3425",
+      "check": "curl -m 3 -sf -o /dev/null http://127.0.0.1:3425/v1/models",
+      "fix_hint": "run: magpie daemon restart"
+    },
+    {
+      "id": "model-catalog",
+      "title": "model in catalog: $MODEL",
+      "check": "\"$MAGPIE_BIN\" models | grep -q \"$MODEL\"",
+      "fix_hint": "enter your provider key in Magpie's web page (magpie daemon status prints the page URL)"
+    },
+    {
+      "id": "default-model",
+      "title": "Alma default model = magpie:$MODEL",
+      "check": "[[ \"$($ALMA_BIN config get chat.defaultModel 2>/dev/null || true)\" == \"magpie:$MODEL\" ]]",
+      "fix_hint": "run: magpie alma $MODEL"
+    },
+    {
+      "id": "alma-pin",
+      "title": "Alma build == pinned ($ALMA_PIN)",
+      "check": "[[ -n \"$ALMA_BIN\" ]] && [[ \"$($ALMA_BIN --version 2>/dev/null || true)\" == *\"$ALMA_PIN\"* ]]",
+      "fix_hint": "Alma CLI missing → install/open Alma; version mismatch → update Alma to the pinned build (see pin.json)"
+    }
+  ]
+}
