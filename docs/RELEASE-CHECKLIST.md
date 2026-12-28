@@ -12,7 +12,37 @@ local build both work; artifacts land on R2 and go live on vclawhub.com.
     bash build/macos/release-upload.sh          # build + upload + verify
     #    (or --skip-build / --dry-run; VALMA_APP_VERSION=x.y.z overrides)
 
+
+## mai-mac build recipe (the release path, measured 2026-12-28)
+
+```bash
+# 1. from workstation: ship source. Only mygo is needed from the alma submodule
+#    (app/go.mod replace directive); full submodules are NOT required (installer
+#    fetches magpie from its upstream pin at runtime). 5.5MB total.
+cd agent-runtime/valma
+git bundle create /tmp/valma-bundle.bundle --branches main
+tar -czf /tmp/valma-mygo.tgz alma/desktop-native/third_party/mygo --exclude '.git'
+scp -O /tmp/valma-bundle.bundle /tmp/valma-mygo.tgz chance@mai-mac.angler-salak.ts.net:/tmp/
+
+# 2. on mai-mac (~2 min build)
+ssh chance@mai-mac.angler-salak.ts.net
+  git clone /tmp/valma-bundle.bundle -b main /tmp/valma-release
+  cd /tmp/valma-release
+  mkdir -p alma/desktop-native/third_party
+  tar -xzf /tmp/valma-mygo.tgz           # lays down alma/desktop-native/third_party/mygo
+  PATH=/opt/homebrew/bin:$PATH bash build/macos/release.sh
+
+# 3. pull artifacts back (workstation), then continue at "Publish to the site"
+scp -O chance@mai-mac.angler-salak.ts.net:'/tmp/valma-release/dist/*.zip' agent-runtime/valma/dist/
+```
+
 ## CI (GitHub Actions, no local Mac needed)
+
+> **OPERATOR DECISION 2026-12-28 (supersedes any "pay for runners" suggestion):** do NOT pay for
+> GitHub macOS runners. Releases are built on **`mai-mac`** (`ssh chance@mai-mac.angler-salak.ts.net`,
+> M6 / 24 GB, the workstation's peer Mac over tailscale). Ship the source there (git bundle +
+> pinned-submodule tarball — mai-mac cannot resolve Forgejo hostnames), run `build/macos/release.sh`,
+> pull artifacts back, hash-check, then publish to R2 + GitHub Releases. CI stays best-effort only.
 
     git tag v0.2.0 && git push origin v0.2.0     # triggers release.yml
     # macos-latest arm64 runner; go test (both modules) -> release.sh ->

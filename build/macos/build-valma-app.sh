@@ -41,7 +41,7 @@ fi
 echo "=== build darwin/arm64 Go app (valma $VALMA_VERSION, alma pin $ALMA_PIN)"
 cd "$APP_DIR"
 echo "== gofmt/vet"
-gofmt -l . | tee /dev/stderr | (! read -r _)
+UNFMT="$(gofmt -l .)"; [ -z "$UNFMT" ] || { echo "unformatted files:"; echo "$UNFMT"; exit 1; }
 go vet ./...
 if [ "${SKIP_TESTS:-0}" != "1" ]; then
   echo "== go test (short)"

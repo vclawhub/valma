@@ -15,7 +15,7 @@ ART="Valma-Setup-${VERSION}-alma${ALMA_PIN}-mac-arm64"
 
 cd "$INSTALLER_DIR"
 echo "== gofmt/vet"
-gofmt -l . | tee /dev/stderr | (! read -r _ || true)
+UNFMT="$(gofmt -l .)"; [ -z "$UNFMT" ] || { echo "unformatted files:"; echo "$UNFMT"; exit 1; }
 gofmt -w .
 go vet ./...
 
