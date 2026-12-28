@@ -33,6 +33,11 @@ ssh chance@mai-mac.angler-salak.ts.net
   PATH=/opt/homebrew/bin:$PATH bash build/macos/release.sh
 
 # 3. pull artifacts back (workstation), then continue at "Publish to the site"
+#
+# NOTES (measured v0.1.0): (a) mai-mac needs magpie installed (~/.local/bin/magpie)
+# for the helper bundle — install with `curl -fsSL https://usemagpie.ai/install.sh | sh -s --`;
+# helper gate is >= pin (0.1.7918 >= 0.1.7862 passes). (b) canonical artifacts are
+# pulled back and published to BOTH R2 and GitHub Releases from the workstation.
 scp -O chance@mai-mac.angler-salak.ts.net:'/tmp/valma-release/dist/*.zip' agent-runtime/valma/dist/
 ```
 
