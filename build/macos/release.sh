@@ -26,6 +26,9 @@ else:
 " "$1" "$2"; }
 
 VERSION="$(read_pin "$REPO_DIR/pin.json" valma_version)"
+# CI override: a v* tag drives the version (VALMA_APP_VERSION set by the release
+# workflow, tag without the leading v). Pin value stays the local default.
+if [[ -n "${VALMA_APP_VERSION:-}" ]]; then VERSION="$VALMA_APP_VERSION"; fi
 ALMA_PIN="$(read_pin "$REPO_DIR/pin.json" alma)"
 export VERSION ALMA_PIN
 

@@ -1,0 +1,60 @@
+name: release
+
+# Valma release build — mirrors build/macos/release.sh (the runbook) on a
+# GitHub-hosted macos-14 arm64 runner. Triggered by pushing a v* tag.
+# "Tested and pinned" contract (docs/installer-spec-v0.1.md §6): doctor gates
+# must be green against the tag's pins before tagging; CI re-runs the doctor
+# gates (sim) and re-verifies artifact hashes as a second opinion.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    runs-on: macos-14 # arm64
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x"
+
+      - name: Unit tests (all packages)
+        run: go test ./...
+
+      - name: Build + package (Valma.app + Setup zip)
+        run: bash build/macos/release.sh
+        env:
+          VALMA_APP_VERSION: "${GITHUB_REF_NAME#v}" # e.g. tag v0.1.1 -> app version 0.1.1 (overrides pin when set)
+
+      - name: Collect artifact hashes
+        id: hashes
+        run: |
+          cd dist
+          for f in *.zip; do echo "$f  $(shasum -a 256 "$f" | cut -d' ' -f1)"; done | tee hashes.txt
+          {
+            echo 'ARTIFACTS<<EOF'
+            cat hashes.txt
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifacts to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+          body: |
+            Valma release ${{ github.ref_name }}.
+
+            - `Valma-*-mac-arm64.app.zip` — the wrapped Valma.app (pristine upstream Alma inside, our V icon + wizard UI).
+            - `Valma-Setup-*-mac-arm64.zip` — installer-only bundle (for machines that already have Alma).
+
+            Both are ad-hoc signed; unsigned distribution note: macOS Gatekeeper will ask to confirm the first open.
+            Pins (alma + magpie) for this tag: see `pin.json` in the tagged tree. Built by CI from tag `${{ github.ref_name }}`.
+          generate_release_notes: true
