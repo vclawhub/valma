@@ -75,6 +75,10 @@ the pin travels with the download.
 
 ## For maintainers and agents
 
+- **Release publishing:** `bash build/macos/release-upload.sh` builds both
+  artifacts and publishes them to the R2 bucket behind
+  `assets.vclawhub.com/download/` (verify + summary included; see the script
+  header for flags).
 - **The gates are one file:** [`docs/gates.json`](docs/gates.json). The
   wizard's `doctor` executes it; the installer consumes the same file; the
   skill cites it. Add or fix a gate *there*, not in scripts.
