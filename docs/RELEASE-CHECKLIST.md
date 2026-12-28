@@ -16,8 +16,13 @@ local build both work; artifacts land on R2 and go live on vclawhub.com.
 
     git tag v0.2.0 && git push origin v0.2.0     # triggers release.yml
     # macos-latest arm64 runner; go test (both modules) -> release.sh ->
-    # artifacts attached to the GitHub Release. Runner queue on free plan:
-    # expect 5–30 min wait. R2 upload stays a local step (secrets live here).
+    # artifacts attached to the GitHub Release.
+    # MEASURED 2026-12-28: free-org macOS arm64 runners are capacity-gated -
+    # three dispatches sat queued 5-15 min then died with "The job was not
+    # acquired by Runner of type hosted even after multiple attempts". Both
+    # module test steps DID pass on the one run that got a runner. Treat CI
+    # as best-effort until the org pays for larger macOS runners; the local
+    # build (this Mac or mai-mac) is the reliable path.
 
 ## Publish to the site (two small steps)
 
