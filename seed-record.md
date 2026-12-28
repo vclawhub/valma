@@ -117,11 +117,23 @@ Artifacts in `dist/`:
 - `dist/Valma-Setup-<v>-alma<av>-mac-arm64.zip` — the double-click installer
   zip naming produced by the packaging lane.
 
+**Published (2026-12-28):**
+
+- Both artifacts uploaded to R2 (`vclawhub-assets/download/`) by
+  `build/macos/release-upload.sh` and verified: public GET 200, exact bytes,
+  sha256 match (`app.zip` 145d4c3d…, `Setup.zip` 27d08deb…).
+- https://vclawhub.com/apps/ renders both as live downloads (apps.json commit
+  `67430b3` in the landing repo, deployed to Cloudflare Pages).
+- GitHub release-build CI exists (`.github/workflows/release.yml`, tag `v*` or
+  manual dispatch; macos-latest arm64 runner; alma+magpie submodules; per-module
+  tests). Status tracked in this file as runs complete.
+
 **Still NOT done (S6, operator-gated or parallel lane):**
 
 - Developer ID signing, notarization, and stapling — requires the operator's
   Apple Developer credentials; cannot run from this repo alone.
-- Release CI — not set up yet.
+- GitHub Release object creation (needs GH_TOKEN with repo scope at publish
+  time; artifacts are on R2 in the meantime).
 - First real-human wizard walk with a live key paste — everything above is
   tested with the simulated backend, component tests, and one measured live
   round-trip; a dummy-audience end-to-end walk is a manual operator step.
