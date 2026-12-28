@@ -132,8 +132,20 @@ Artifacts in `dist/`:
 
 - Developer ID signing, notarization, and stapling — requires the operator's
   Apple Developer credentials; cannot run from this repo alone.
-- GitHub Release object creation (needs GH_TOKEN with repo scope at publish
-  time; artifacts are on R2 in the meantime).
+- GitHub Release object: **draft created** (`v0.1.0`, id 500863266, notes with
+  canonical sha256s; `Setup.zip` upload pending artifact pull-back). Operator
+  ruling 2026-12-28: no paid GitHub runners — canonical builds happen on
+  **mai-mac** (M6/24GB peer Mac over tailscale; forgejo unresolvable there, so
+  source ships as git bundle + mygo tarball). Build provenance for v0.1.0:
+  mai-mac, go1.27.5, magpie helper 0.1.7918 bundled, `app.zip`
+  53dd6748bd3ea4970dcc428c912968e16b2f86f483587e428f46f0c090f88887, `Setup.zip`
+  fbd0fff286827fafc1782468a60fe97c0ef285c7bb11e3fc2fc22619d130e68f. Two build
+  bugs found and fixed on that host: the `(! read -r _)` gofmt gate (pipefail
+  interaction) and a MISSING-HELPER marker inside Contents/ breaking codesign
+  (`8020039`, `f650f423`+). Forgejo push blocked 2026-12-28 evening: all
+  workstation keys rejected (`Permission denied (publickey)`) even for the
+  parent repo — forgejo-side auth regression, operator attention needed;
+  GitHub carries the commits meanwhile.
 - First real-human wizard walk with a live key paste — everything above is
   tested with the simulated backend, component tests, and one measured live
   round-trip; a dummy-audience end-to-end walk is a manual operator step.
