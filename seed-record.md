@@ -164,6 +164,23 @@ Artifacts in `dist/`:
     the two builds (`git diff 8611dd0 8020039 -- app installer` is empty);
     they differ only in the bundled helper (0.1.7862 vs 0.1.7918) and build
     host.
+  - **2026-12-29 01:4x +08 — RESOLVED (operator: mai-mac down, build locally).
+    `bash build/macos/release.sh` at valma `ff16757649` → `RELEASE-PACK-OK`;
+    `release-upload.sh --skip-build` overwrote both R2 objects (origin
+    `LastModified` 17:36Z confirmed via `s3api head-object`). The script's own
+    GET verify raced stale Cloudflare edge copies (old workstation hashes) and
+    FATAL'd — the objects were correct; a zone-scoped cache purge
+    (`vclawhub.com`, assets URLs) fixed the edge: full public GETs now return
+    the canonical bytes. **Canonical v0.1.0 pair:** `app.zip` 60,800,577 B
+    sha `52c573d8b4bfa903af857f4bd214d5dfd5497ea716b3379195443c3c2653d2dc`;
+    `Setup.zip` 2,676,174 B sha `ee100ca342d1ef2c2b20eb5d49d881c7db82bac191915351579132a8f1b6efdd`.
+    Helper 0.1.7862 == pin inside the bundle; `codesign --verify --strict`
+    green; plist 0.1.0. landing `apps.json` updated (bytes/sha; the stale
+    "pristine Alma inside" note dropped) at landing `5c83fef2e4`, pushed,
+    deployed to Pages (preflight PASS). **Operator follow-up:** the GitHub
+    draft release `v0.1.0` still carries the mai-mac hashes (`53dd6748…` /
+    `fbd0fff2…`) — discard or rewrite the notes before publishing (GH_TOKEN
+    is operator-only). The mai-mac pair is now historical, not the release.
 - First real-human wizard walk with a live key paste — everything above is
   tested with the simulated backend, component tests, and one measured live
   round-trip; a dummy-audience end-to-end walk is a manual operator step.
