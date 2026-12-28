@@ -27,7 +27,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.25.x"
+          go-version: "1.27.x" # matches app/go.mod (go 1.27.3) and the workstation toolchain; 1.25.x gofmt/vet diverged (measured CI failure)
 
       # app/ and installer/ are separate Go modules (root has none) — test each.
       - name: Unit tests (app module)
