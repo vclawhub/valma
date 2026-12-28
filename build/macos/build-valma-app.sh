@@ -105,8 +105,10 @@ else
   if [ "${SKIP_HELPER_WARNING:-0}" != "1" ]; then
     echo "WARNING: no usable magpie helper at $HELPER_SRC (pin $MAGPIE_VERSION); bundling without Contents/Helpers/magpie. Helper lane (S3a) handles bundled-path absence at runtime."
   fi
-  MARKER="$APP/Contents/Helpers/MISSING-HELPER"
-  { echo "helper: magpie"; echo "pinned_version: $MAGPIE_VERSION"; echo "searched: $HELPER_SRC"; } > "$MARKER"
+  # record the absence OUTSIDE the bundle: a marker inside Contents/ would be
+  # codesigned (and codesign --verify rejects unsigned extraneous files).
+  MARKER="$OUT_DIR/MISSING-HELPER.txt"
+  { echo "helper: magpie"; echo "pinned_version: $MAGPIE_VERSION"; echo "searched: $HELPER_SRC"; } > "$MARKER" 2>/dev/null || MARKER=/dev/null
 fi
 
 echo "== ad-hoc codesign"
