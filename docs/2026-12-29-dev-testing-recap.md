@@ -212,3 +212,14 @@ sha `a782c8f4…`, 21:48) matches neither lineage and is undocumented.
 - Scout citations were spot-checked (status table, release.yml copy, helper
   comment, render_test writes, build-installer WORK_BIN, pin.json schema);
   line numbers are as of `1ffe301`.
+
+## 8. P0 resolution — 2026-12-29 (same day, `vclaw-66e912`)
+
+| P0 | Status | Evidence (MEASURED unless noted) |
+| --- | --- | --- |
+| 1 Publish path | **Fixed in repo; live after push + deploy** | valma `README.md` step 2 and `installer/Valma-Installer.command` now send users to vclawhub.com/apps. landing `src/data/apps.json` ("Install Valma" link, both flow steps, comment) and `AppsIndex.astro` caption → vclawhub.com/apps; landing commit `893ae5cfd0` (local). `npm run build` green; rendered `dist/apps/index.html` + `dist/index.html` carry the new copy, 0 hits for the releases URL. |
+| 2 Lineage | **Partially resolved — blocked on mai-mac** | R2 and apps.json already agree on the workstation pair (unchanged, still live). The ruling's canonical mai-mac pair cannot be re-published now: mai-mac unreachable (ssh timeout, 00:55 +08) and its `app.zip` (sha `53dd6748…`) never completed the pull-back. `dist/Valma-app-tmp.zip` was a truncated transfer (not a zip) → deleted. Exact state and the finish sequence are in seed-record.md ("2026-12-29 status"). |
+| 3 Pin drift | **Fixed** | `alma-pin` passes on the pinned build OR NEWER — docs/gates.json fragment + native Go probe (`versionAtLeast`, first MAJOR.MINOR.PATCH triple); 5 new tests green. Root cause found on the way: wizard.sh's jq `@tsv` transport doubled backslashes, so the first fragment containing a regex reached `eval` as `\\.` and never matched — doctor now reads NUL-delimited fields (lossless). Doctor on this workstation: **5/7**, `✓ Alma build is pinned or newer (0.4.3142)` with Alma 0.4.3143; through wizard.sh end to end, fake `alma` older/equal/newer/no-triple → ✗/✓/✓/✗; empty or malformed gates.json → exit 2. The two remaining reds are "Alma app closed". |
+
+Left as labelled (dated documents): `docs/valma/build-sprints.md:123` and
+`docs/installer-spec-v0.1.md:67` still word the gate as "== pinned".

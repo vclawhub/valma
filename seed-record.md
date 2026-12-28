@@ -146,6 +146,24 @@ Artifacts in `dist/`:
   workstation keys rejected (`Permission denied (publickey)`) even for the
   parent repo — forgejo-side auth regression, operator attention needed;
   GitHub carries the commits meanwhile.
+  - **2026-12-29 status (measured, `vclaw-66e912`):** R2 and
+    `landing/src/data/apps.json` still serve the **workstation build**
+    (`app.zip` 61,609,778 B sha `145d4c3d…`, `Setup.zip` 2,713,921 B sha
+    `27d08deb…`; public GET 200, bytes match). The mai-mac `Setup.zip`
+    (sha `fbd0fff2…`) is in `dist/`; its `app.zip` (sha `53dd6748…`) never
+    completed the pull-back — the 6.98 MB `dist/Valma-app-tmp.zip` was not a
+    zip (truncated transfer) and was deleted. mai-mac was unreachable
+    (ssh timeout) at 2026-12-29 00:55 +08. Until the pair is re-published the
+    draft release notes describe a build R2 does not serve. To finish, in
+    order: wake mai-mac → `scp -O` `/tmp/valma-release/dist/Valma-0.1.0-alma0.4.3142-mac-arm64.app.zip`
+    into `dist/` → verify sha `53dd6748…` and that `Contents/Helpers/magpie`
+    is inside → `bash build/macos/release-upload.sh --skip-build` (overwrites
+    both `/download/` objects; the OVERWRITE notice is expected) → update
+    `apps.json` bytes + sha256 for both artifacts → `cd landing && npm run
+    deploy:pages` → `verify-app-funnel` PASS. App source is identical between
+    the two builds (`git diff 8611dd0 8020039 -- app installer` is empty);
+    they differ only in the bundled helper (0.1.7862 vs 0.1.7918) and build
+    host.
 - First real-human wizard walk with a live key paste — everything above is
   tested with the simulated backend, component tests, and one measured live
   round-trip; a dummy-audience end-to-end walk is a manual operator step.

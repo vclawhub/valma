@@ -25,10 +25,10 @@ You never see the helper. You see Alma.
 
 1. **Install Alma** — from [alma.now](https://alma.now/): drag it into
    Applications, then open it once.
-2. **Get Valma** — from
-   [github.com/vclawhub/valma/releases](https://github.com/vclawhub/valma/releases)
-   and double-click it. Big type, one screen at a time: it installs and starts
-   the local helper, then wires your first model into Alma.
+2. **Get Valma** — from [vclawhub.com/apps](https://vclawhub.com/apps)
+   (the Valma download) and double-click it. Big type, one screen at a time:
+   it installs and starts the local helper, then wires your first model into
+   Alma.
 3. **Paste your key** in the Magpie window when it opens
    (Providers → ＋ Add provider → your vendor → Save). This is the only step
    Valma cannot do for you — and it's the only place your key ever goes.
@@ -71,7 +71,8 @@ You never see the helper. You see Alma.
 **Version pins** (tested together, from live measurement): Alma `0.4.3142`,
 Magpie `0.1.7862` — the machine-readable authority is [`pin.json`](pin.json).
 Every Valma release is tested against, and pinned to, a specific Alma build;
-the pin travels with the download.
+the pin travels with the download. The setup check asks for that build **or
+newer** — Alma updates itself, and a newer Alma is never a problem.
 
 ## For maintainers and agents
 

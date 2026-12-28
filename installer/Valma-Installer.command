@@ -17,7 +17,7 @@ BIN="./valma-installer"
 if [[ ! -x "$BIN" ]]; then BIN="./valma-installer-arm64"; fi
 if [[ ! -x "$BIN" ]]; then
   echo "valma-installer binary not found next to this launcher."
-  echo "Get the release zip from github.com/vclawhub/valma/releases"
+  echo "Get Valma from https://vclawhub.com/apps"
   pause="Press Enter to close…"; read -s -k -u 0 "?$pause" 2>/dev/null || read "?$pause"
   exit 1
 fi
