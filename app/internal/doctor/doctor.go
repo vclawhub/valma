@@ -21,8 +21,9 @@
 //	               stdout is captured — model listings are not secret.
 //	default-model  exec `alma config get chat.defaultModel`, ok iff the
 //	               trimmed stdout equals "magpie:"+MODEL.
-//	alma-pin       ALMA_BIN non-empty and `alma --version` stdout contains
-//	               the pinned build version.
+//	alma-pin       ALMA_BIN non-empty and the first MAJOR.MINOR.PATCH triple
+//	               in `alma --version` stdout is the pinned build OR
+//	               NEWER (Alma self-updates; see versionAtLeast).
 //
 // If a future gates.json entry cannot be probed natively, the unknown-ID
 // fallback shells out via `bash -c` with MAGPIE_BIN/ALMA_BIN/MODEL/ALMA_PIN
@@ -299,11 +300,16 @@ func probe(ctx context.Context, g pin.Gate, opts Options, env probeEnv) GateResu
 		switch {
 		case err != nil:
 			res.Detail = runErrDetail(ctx, opts.Timeout, "alma --version", err)
-		case strings.Contains(out, env.almaPin):
-			res.OK = true
 		default:
-			res.Detail = fmt.Sprintf("alma --version = %q, want it to contain %q",
-				strings.TrimSpace(out), env.almaPin)
+			// Only the parsed triple reaches Detail, never raw stdout.
+			switch found := firstVersion(out); {
+			case found == "":
+				res.Detail = "could not read Alma version from `alma --version`"
+			case versionAtLeast(found, env.almaPin):
+				res.OK = true
+			default:
+				res.Detail = fmt.Sprintf("Alma %s is older than the pinned %s", found, env.almaPin)
+			}
 		}
 	default:
 		// Unknown gate id: evaluate the shell fragment read-only so a

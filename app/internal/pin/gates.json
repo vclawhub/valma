@@ -1,5 +1,5 @@
 {
-  "$comment": "The single source of truth for Valma's doctor gates. wizard.sh doctor executes these (in order); skills/valma-model-lane/SKILL.md cites this file as the truth; installer/internal/steps consumes the same file next iteration (installer lane). CHECK and FIX_HINT are shell fragments evaluated by wizard.sh doctor with these variables in scope: MAGPIE_BIN (magpie CLI path or empty), ALMA_BIN (alma CLI path or empty), MODEL (wired model id). Keep commands read-only. No secrets: gates capture nothing.",
+  "$comment": "The single source of truth for Valma's doctor gates. wizard.sh doctor executes these (in order); skills/valma-model-lane/SKILL.md cites this file as the truth; installer/internal/steps consumes the same file next iteration (installer lane). CHECK and FIX_HINT are shell fragments evaluated by wizard.sh doctor with these variables in scope: MAGPIE_BIN (magpie CLI path or empty), ALMA_BIN (alma CLI path or empty), MODEL (wired model id). Keep commands read-only. No secrets: gates capture nothing. alma-pin passes when the installed Alma build is the pinned build OR NEWER: Alma updates itself by design and Valma never modifies it, so an exact-match gate goes red on every Mac after Alma's first self-update (measured 2026-12-29: 0.4.3143 installed vs pin 0.4.3142).",
   "gates": [
     {
       "id": "alma-api",
@@ -39,9 +39,9 @@
     },
     {
       "id": "alma-pin",
-      "title": "Alma build == pinned ($ALMA_PIN)",
-      "check": "[[ -n \"$ALMA_BIN\" ]] && [[ \"$($ALMA_BIN --version 2>/dev/null || true)\" == *\"$ALMA_PIN\"* ]]",
-      "fix_hint": "Alma CLI missing → install/open Alma; version mismatch → update Alma to the pinned build (see pin.json)"
+      "title": "Alma build is pinned or newer ($ALMA_PIN)",
+      "check": "alma_found=\"${ALMA_BIN:+$($ALMA_BIN --version 2>/dev/null | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1)}\"; [[ -n \"$ALMA_PIN\" && -n \"$alma_found\" ]] && printf '%s\\n%s\\n' \"$ALMA_PIN\" \"$alma_found\" | sort -V | head -n1 | grep -qx \"$ALMA_PIN\"",
+      "fix_hint": "Alma CLI missing → install/open Alma; Alma older than the pinned build → let Alma update itself (see pin.json)"
     }
   ]
 }

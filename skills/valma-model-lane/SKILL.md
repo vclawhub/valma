@@ -35,7 +35,7 @@ magpie daemon status                 # service installed + running? web page lin
 curl -m 3 -sf -o /dev/null http://127.0.0.1:3425/v1/models   # gateway up?
 magpie models                        # does the wanted model appear (provider/model id)?
 alma config get chat.defaultModel    # should be magpie:<model>
-alma --version                       # should match the pinned build in pin.json
+alma --version                       # should be the pinned build in pin.json or newer
 ```
 
 ## Fix paths (smallest first)

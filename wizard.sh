@@ -399,18 +399,22 @@ run_doctor() {
   # Materialize the gate list FIRST; a jq failure or an empty list is an
   # instrument failure, never "all green" (a gate that cannot run is not a
   # gate that passed).
+  # Fields travel NUL-delimited: jq's @tsv doubles backslashes and `read -r`
+  # keeps them, so a regex like '[0-9]+\.' reached eval as '\\.' and never
+  # matched (measured 2026-12-29 on the alma-pin gate). NUL cannot occur in a
+  # gate string, so the record is three fields + a terminator per gate.
   gates_tmp="$(mktemp "${TMPDIR:-/tmp}/valma-gates.XXXXXX")"
-  if ! jq -r --arg m "$MODEL" --arg a "$ALMA_PIN" '
+  if ! jq -j --arg m "$MODEL" --arg a "$ALMA_PIN" '
     .gates[] |
     [.title, .check, .fix_hint] |
     map(gsub("[$]MODEL"; $m) | gsub("[$]ALMA_PIN"; $a)) |
-    @tsv' "$gates_file" > "$gates_tmp" || [[ ! -s "$gates_tmp" ]]; then
+    join("\u0000") + "\u0000"' "$gates_file" > "$gates_tmp" || [[ ! -s "$gates_tmp" ]]; then
     rm -f "$gates_tmp"
     printf '  doctor: cannot read gates from %s\n' "$gates_file"; exit 2
   fi
   # Each gate: eval its CHECK with MAGPIE_BIN/ALMA_BIN/MODEL/ALMA_PIN in scope;
   # on failure print title + fix hint.
-  while IFS=$'\t' read -r title check fix_hint; do
+  while IFS= read -r -d '' title && IFS= read -r -d '' check && IFS= read -r -d '' fix_hint; do
     if eval "$check" 2>/dev/null; then
       printf '  ✓ %s\n' "$title"
     else

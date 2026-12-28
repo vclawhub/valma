@@ -314,3 +314,96 @@ func equalBoolMaps(a, b map[string]bool) bool {
 	}
 	return true
 }
+
+// fakeAlmaVersion is an alma fake whose `--version` prints a fixed string,
+// so the alma-pin tests are independent of the embedded pin (0.4.3142).
+func fakeAlmaVersion(version string) string {
+	return "#!/bin/sh\ncase \"$1\" in\n\tconfig) echo \"magpie:$MODEL\" ;;\n\t--version) echo \"alma version " + version + " (build 7)\" ;;\n\t*) exit 64 ;;\nesac\n"
+}
+
+// runAlmaPin runs the report with the given fake alma (none when "") and
+// returns the alma-pin result; the two URL gates point at a dead loopback
+// port so nothing here needs a server.
+func runAlmaPin(t *testing.T, alma string) GateResult {
+	t.Helper()
+	_, bin := isolate(t)
+	writeBin(t, bin, "magpie", fakeMagpieGreen)
+	if alma != "" {
+		writeBin(t, bin, "alma", alma)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	url := srv.URL
+	srv.Close() // loopback ports handed back: connections now refused
+	rep := Run(context.Background(), Options{AlmaAPIURL: url, GatewayURL: url})
+	return gateResult(rep, "alma-pin")
+}
+
+// TestAlmaPinNewerBuild: Alma self-updates, so a build newer than the
+// embedded pin (0.4.3142) must pass.
+func TestAlmaPinNewerBuild(t *testing.T) {
+	r := runAlmaPin(t, fakeAlmaVersion("0.4.3143"))
+	if !r.OK {
+		t.Errorf("alma-pin not OK for 0.4.3143: %q", r.Detail)
+	}
+}
+
+// TestAlmaPinOlderBuild: a build older than the pin fails and names it.
+func TestAlmaPinOlderBuild(t *testing.T) {
+	r := runAlmaPin(t, fakeAlmaVersion("0.4.3141"))
+	if r.OK {
+		t.Fatal("alma-pin OK for 0.4.3141, want older-than-pin failure")
+	}
+	for _, want := range []string{"older", "0.4.3141", "0.4.3142"} {
+		if !strings.Contains(r.Detail, want) {
+			t.Errorf("alma-pin detail = %q, want it to contain %q", r.Detail, want)
+		}
+	}
+}
+
+// TestAlmaPinUnreadableVersion: no MAJOR.MINOR.PATCH triple in the output
+// fails with the could-not-read detail, not a crash or a pass.
+func TestAlmaPinUnreadableVersion(t *testing.T) {
+	r := runAlmaPin(t, fakeAlmaVersion("dev-build"))
+	if r.OK {
+		t.Fatal("alma-pin OK for dev-build, want unreadable-version failure")
+	}
+	if !strings.Contains(r.Detail, "could not read Alma version") {
+		t.Errorf("alma-pin detail = %q, want the could-not-read detail", r.Detail)
+	}
+}
+
+func TestVersionAtLeast(t *testing.T) {
+	cases := []struct {
+		found, pin string
+		want       bool
+	}{
+		{"0.4.3142", "0.4.3142", true},
+		{"0.4.3143", "0.4.3142", true},
+		{"0.5.0", "0.4.3142", true},
+		{"1.0.0", "0.4.3142", true},
+		{"0.4.3141", "0.4.3142", false},
+		{"0.3.9999", "0.4.3142", false},
+		{"0.4.3142", "1.0.0", false},
+		{"", "0.4.3142", false},
+		{"garbage", "0.4.3142", false},
+		{"alma", "0.4.3142", false},
+		{"0.4.3142", "", false},
+	}
+	for _, c := range cases {
+		if got := versionAtLeast(c.found, c.pin); got != c.want {
+			t.Errorf("versionAtLeast(%q, %q) = %v, want %v", c.found, c.pin, got, c.want)
+		}
+	}
+}
+
+func TestParseVersion(t *testing.T) {
+	if v := firstVersion("alma version 0.4.3143-beta (build 7)"); v != "0.4.3143" {
+		t.Errorf("firstVersion(0.4.3143-beta) = %q, want 0.4.3143", v)
+	}
+	if v := firstVersion("alma 0.4.3143"); v != "0.4.3143" {
+		t.Errorf("firstVersion(prefixed) = %q, want 0.4.3143", v)
+	}
+	if v := firstVersion("dev-build"); v != "" {
+		t.Errorf("firstVersion(dev-build) = %q, want empty", v)
+	}
+}
